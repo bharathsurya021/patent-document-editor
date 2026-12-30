@@ -7,7 +7,7 @@ to accept or reject, Word import, and Word and PDF export. Import and export run
 It needs no Tiptap account, paid extension or hosted editor service. The host application owns
 documents, users, access control and saving.
 
-## Run the demo
+## Run the application
 
 Requires Node.js 20.9 or later.
 
@@ -16,12 +16,22 @@ npm install
 npm run dev        # http://localhost:3000
 ```
 
-The demo keeps its document in this browser's local storage. That stands in for a host's backend
-and is not production persistence.
+The included application is for one person on one computer. It lists your documents, saves while
+you type, keeps earlier versions and lets you restore deleted documents.
+
+- **Where documents are:** in the `data/` folder of this project, or in `DOCUMENTS_DIR`. To back
+  them up, copy that folder. Git ignores `data/`.
+- **Versions:** the text is kept about every ten minutes while you edit, before most of it is
+  replaced, and before a restore. All versions stay for a day, then one an hour for a week, then
+  one a day. The version page previews accepted text; restoring also brings back that version's suggestions.
+- **Two tabs:** if a document was changed in another tab, the save is refused and your text is kept
+  in Version history.
+- **Not for deployment:** there is no sign-in. The server listens on this computer only and refuses
+  requests from other hosts and websites. Behind a reverse proxy that protection does not hold.
 
 | Command | Purpose |
 |---|---|
-| `npm run build`, `npm start` | Production build of the demo |
+| `npm run build`, `npm start` | Production build, faster than `npm run dev` |
 | `npm run build:lib` | Builds the installable package into `dist/` |
 | `npm run typecheck`, `npm run lint`, `npm test` | Checks |
 
@@ -41,8 +51,6 @@ to `.env.local`, set one provider, and restart the server.
 - `claude-opus-5-6` requires 30-day data retention. Organisations with zero data retention should
   set `ANTHROPIC_MODEL=claude-opus-5-5` unless Anthropic has authorised them.
 - If Claude declines a request, a server-side fallback may let another Claude model answer it.
-- The demo route has no sign-in, so a production build rejects AI requests unless
-  `AI_DEMO_ALLOW_PUBLIC=true`. Anyone who can open the site can then spend your API budget.
 
 ## Integrate it
 
@@ -92,7 +100,8 @@ export const { GET, POST } = createAiRouteHandlers({
 });
 ```
 
-A complete working host is in [`src/app/DemoHost.tsx`](src/app/DemoHost.tsx).
+A complete working host is in
+[`src/app/documents/[id]/DocumentEditor.tsx`](src/app/documents/%5Bid%5D/DocumentEditor.tsx).
 
 ### Props
 
@@ -111,7 +120,7 @@ A complete working host is in [`src/app/DemoHost.tsx`](src/app/DemoHost.tsx).
 | `onSuggestionEvent(event, pending)` | `added`, `accepted`, `rejected`, `discarded`, `restored` |
 | `exportService`, `onExport(result)` | Replace the exporters, or receive the file instead of a download |
 
-A `ref` exposes `getSnapshot()`, `save()`, `acceptSuggestions()`, `rejectSuggestions()`,
+A `ref` exposes `getSnapshot()`, `save()`, `hasUnsavedChanges()`, `acceptSuggestions()`, `rejectSuggestions()`,
 `exportDocument(format)` and the Tiptap `editor`.
 
 To use a different AI backend, implement `AiAdapter` in the browser, or pass a custom `provider` to
@@ -128,6 +137,7 @@ To use a different AI backend, implement `AiAdapter` in the browser, or pass a c
 | Word import | [`src/editor/import/`](src/editor/import) |
 | Word and PDF export | [`src/editor/export/`](src/editor/export) |
 | AI server handlers | [`src/server/ai/`](src/server/ai) |
+| Document storage of the application | [`src/server/documents/`](src/server/documents) |
 | Document JSON | [`docs/document-model.md`](docs/document-model.md) |
 
 **Suggestions stay out of the document.** Pending edits are stored beside the document JSON and

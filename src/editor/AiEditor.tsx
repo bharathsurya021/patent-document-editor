@@ -56,6 +56,8 @@ export interface AiEditorHandle {
   getSnapshot(): EditorSnapshot | null;
   /** Resolves to true once the host has confirmed the save. */
   save(): Promise<boolean>;
+  /** True from the first change until the host has confirmed a save that includes it. */
+  hasUnsavedChanges(): boolean;
   acceptSuggestions(ids: string[] | 'all'): boolean;
   rejectSuggestions(ids: string[] | 'all'): boolean;
   /** Builds an export of the accepted document without downloading it. */
@@ -156,7 +158,7 @@ export function AiEditor(props: AiEditorProps) {
     return { doc: current.getJSON(), suggestions: getSuggestions(current.state) };
   }, []);
   const saving = useSaving({ getSnapshot, onSave, autosaveDelay });
-  const { markChanged, save } = saving;
+  const { markChanged, save, hasUnsavedChanges } = saving;
 
   // Tiptap keeps the callbacks it was created with, so they read from here.
   const latest = useRef({ props, readOnly, features });
@@ -368,11 +370,12 @@ export function AiEditor(props: AiEditorProps) {
       },
       getSnapshot,
       save,
+      hasUnsavedChanges,
       acceptSuggestions: (ids) => editorRef.current?.commands.acceptSuggestions(ids) ?? false,
       rejectSuggestions: (ids) => editorRef.current?.commands.rejectSuggestions(ids) ?? false,
       exportDocument: buildExport,
     }),
-    [buildExport, getSnapshot, save],
+    [buildExport, getSnapshot, hasUnsavedChanges, save],
   );
 
   const showTab = (next: PanelTab) => {

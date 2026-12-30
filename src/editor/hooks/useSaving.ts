@@ -64,5 +64,7 @@ export function useSaving({ getSnapshot, onSave, autosaveDelay }: SavingOptions)
 
   useEffect(() => () => clearTimeout(timer.current), []);
 
-  return { status, error, save, markChanged };
+  const hasUnsavedChanges = useCallback(() => revision.current !== savedRevision.current, []);
+
+  return { status, error, save, markChanged, hasUnsavedChanges };
 }

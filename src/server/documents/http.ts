@@ -1,0 +1,63 @@
+import 'server-only';
+import type { EditorSnapshot } from '@/editor';
+
+const MAX_BYTES = 50 * 1024 * 1024;
+const MAX_TITLE = 200;
+
+export class RequestError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+export const notFound = () => new RequestError(404, 'This document no longer exists.');
+
+/** Turns errors into JSON answers. Details of unexpected ones go to the server log only. */
+export async function respond(task: () => Promise<Response | object>): Promise<Response> {
+  try {
+    const result = await task();
+    return result instanceof Response ? result : Response.json(result, { headers: { 'Cache-Control': 'no-store' } });
+  } catch (error) {
+    if (error instanceof RequestError) return Response.json({ error: error.message }, { status: error.status });
+    console.error('[documents]', error);
+    const isFull = (error as NodeJS.ErrnoException)?.code === 'ENOSPC';
+    return Response.json(
+      { error: isFull ? 'The disk is full.' : 'The document files could not be read or written.' },
+      { status: 500 },
+    );
+  }
+}
+
+export async function readBytes(request: Request): Promise<Uint8Array<ArrayBuffer>> {
+  const tooLarge = () => new RequestError(413, 'This is larger than 50 MB.');
+  if (Number(request.headers.get('content-length')) > MAX_BYTES) throw tooLarge();
+  const bytes = new Uint8Array(await request.arrayBuffer());
+  if (bytes.length > MAX_BYTES) throw tooLarge();
+  return bytes;
+}
+
+export async function readJson(request: Request): Promise<Record<string, unknown>> {
+  const bytes = await readBytes(request);
+  try {
+    const body: unknown = JSON.parse(new TextDecoder().decode(bytes));
+    if (body && typeof body === 'object' && !Array.isArray(body)) return body as Record<string, unknown>;
+  } catch {
+    // Answered below.
+  }
+  throw new RequestError(400, 'The request is not valid.');
+}
+
+export function titleFrom(value: unknown): string {
+  const title = typeof value === 'string' ? value.trim().slice(0, MAX_TITLE) : '';
+  if (!title) throw new RequestError(400, 'A document needs a name.');
+  return title;
+}
+
+export function snapshotFrom(value: unknown): EditorSnapshot {
+  const { doc, suggestions } = (value ?? {}) as Partial<EditorSnapshot>;
+  if (doc?.type !== 'doc' || !Array.isArray(suggestions)) throw new RequestError(400, 'The document is not valid.');
+  return { doc, suggestions };
+}

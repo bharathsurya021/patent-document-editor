@@ -1,9 +1,9 @@
 import { createAiRouteHandlers } from '@/server/ai';
+import { isLocalRequest } from '@/server/local';
 
 export const maxDuration = 300;
 
 export const { GET, POST } = createAiRouteHandlers({
-  // The demo has no accounts, so a production build stays closed unless it is opened on purpose.
-  // A real host checks its own session here.
-  authorize: () => process.env.NODE_ENV !== 'production' || process.env.AI_DEMO_ALLOW_PUBLIC === 'true',
+  // Used by one person on this computer. A host with accounts checks its session here.
+  authorize: isLocalRequest,
 });

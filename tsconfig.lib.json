@@ -1,0 +1,13 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "incremental": false,
+    "declaration": true,
+    "rootDir": "src",
+    "outDir": "dist",
+    "plugins": []
+  },
+  "include": ["src/editor/index.ts", "src/server/ai/index.ts", "src/css.d.ts"],
+  "exclude": []
+}

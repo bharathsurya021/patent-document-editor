@@ -1,0 +1,101 @@
+import { renderTex } from '../math/tex';
+import { safeHref } from '../shared/links';
+import { children, latexOf, marksOf, plainText, type Marks, type Node } from '../shared/nodes';
+import { excerpt, type Warnings } from '../shared/warnings';
+import { CODE_FONT, type Fonts } from './fonts';
+import type { Overlays } from './overlays';
+import { COLORS } from './theme';
+
+export interface InlineContext {
+  fonts: Fonts;
+  overlays: Overlays;
+  warnings: Warnings;
+  /** Text size in pt. */
+  size: number;
+  color: string;
+  bold: boolean;
+  /** Width available to a formula, in pt. */
+  maxWidth: number;
+}
+
+export function inlineText(nodes: readonly Node[], context: InlineContext): object[] {
+  const { warnings } = context;
+  return nodes.flatMap((node, i) => {
+    switch (node.type) {
+      case 'text': {
+        const marks = marksOf(node);
+        const link = safeHref(marks.href);
+        if (marks.href !== undefined && !link && marksOf(nodes[i - 1] ?? {}).href !== marks.href) {
+          warnUnsafeLink(nodes.slice(i), marks.href, warnings);
+        }
+        return styled((node.text ?? '').replace(/\t/g, '    '), marks, link, context);
+      }
+      case 'hardBreak':
+        return [{ text: '\n' }];
+      case 'inlineMath':
+        return [formula(node, context)];
+      default:
+        warnings.add(`Unsupported content "${node.type ?? 'unknown'}" was exported as plain text.`);
+        return children(node).length
+          ? inlineText(children(node), context)
+          : styled(node.text ?? '', marksOf(node), null, context);
+    }
+  });
+}
+
+function warnUnsafeLink(following: readonly Node[], href: unknown, warnings: Warnings) {
+  const end = following.findIndex((node) => marksOf(node).href !== href);
+  const text = excerpt(following.slice(0, end === -1 ? undefined : end).map(plainText).join(''));
+  warnings.add(`The link on "${text}" was removed: only http, https, mailto and tel links are exported.`);
+}
+
+function styled(text: string, marks: Marks, link: string | null, context: InlineContext): object[] {
+  const { fonts, overlays, size, maxWidth } = context;
+  const color = link ? COLORS.link : context.color;
+  const decoration = [
+    ...(marks.underline || link ? ['underline'] : []),
+    ...(marks.strike ? ['lineThrough'] : []),
+  ];
+  const style = {
+    bold: marks.bold || context.bold,
+    italics: marks.italic,
+    color,
+    ...(decoration.length && { decoration }),
+    ...(link && { link }),
+    ...(marks.code && { background: COLORS.codeFill }),
+  };
+  return fonts.split(text, marks.code).map((piece) =>
+    'symbol' in piece
+      ? overlays.spacer(piece.symbol, size, maxWidth, color)
+      : { ...style, text: piece.text, font: piece.font, fontSize: piece.font === CODE_FONT ? size * 0.95 : size },
+  );
+}
+
+function formula(node: Node, context: InlineContext): object {
+  const { fonts, overlays, warnings, size, color, maxWidth } = context;
+  const latex = latexOf(node);
+  try {
+    const drawing = renderTex(latex, false);
+    fonts.checkFormula(drawing.svg);
+    return overlays.spacer(drawing, size * 1.05, maxWidth, color);
+  } catch {
+    if (latex.trim()) warnings.add(invalidFormula(latex));
+    return { text: sourceText(latex, size * 0.95, context) };
+  }
+}
+
+export function invalidFormula(latex: string): string {
+  return `Formula "${excerpt(latex)}" is not valid LaTeX and was exported as source text.`;
+}
+
+type SourceContext = Pick<InlineContext, 'fonts' | 'overlays' | 'color' | 'maxWidth'>;
+
+/** Monospace text without marks, for code blocks and LaTeX source. */
+export function sourceText(text: string, size: number, context: SourceContext): object[] {
+  const { fonts, overlays, color, maxWidth } = context;
+  return fonts.split(text, true).map((piece) =>
+    'symbol' in piece
+      ? overlays.spacer(piece.symbol, size, maxWidth, color)
+      : { text: piece.text, font: piece.font, fontSize: size, color },
+  );
+}

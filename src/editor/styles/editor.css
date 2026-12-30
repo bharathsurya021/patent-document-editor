@@ -1,0 +1,1243 @@
+/*
+ * AI Editor base styles: tokens, shared controls, toolbar, dialogs, document.
+ *
+ * Everything is scoped under `.aie`. To theme the editor, set any `--aie-*`
+ * property on an element with class `aie` (or a more specific selector).
+ */
+
+.aie {
+  --aie-bg: #f9fbfd;
+  --aie-surface: #ffffff;
+  --aie-surface-2: #edf2fa;
+  /* Quiet fill inside white areas: code, table headers, previews. */
+  --aie-surface-3: #f8f9fa;
+  --aie-text: #1f1f1f;
+  --aie-muted: #444746;
+  --aie-border: #c7cbd1;
+  /* Edges of form controls need 3:1 against the surface. */
+  --aie-border-strong: #747775;
+
+  --aie-accent: #0b57d0;
+  --aie-accent-hover: #0842a0;
+  --aie-accent-soft: #d3e3fd;
+  --aie-on-accent-soft: #041e49;
+  --aie-hover: rgb(31 31 31 / 8%);
+  --aie-accent-text: #fff;
+
+  --aie-link: #1155cc;
+  --aie-table-border: #1f1f1f;
+
+  --aie-ins: #14683a;
+  --aie-ins-bg: #dcf3e4;
+  --aie-del: #a3242b;
+  --aie-del-bg: #fbe3e4;
+  --aie-warn: #7a4b00;
+  --aie-warn-bg: #fff1d6;
+
+  --aie-font-ui: 'Google Sans', Roboto, 'Segoe UI', system-ui, sans-serif;
+  --aie-font-doc: Arial, Helvetica, sans-serif;
+  --aie-font-mono: 'Roboto Mono', Consolas, Menlo, ui-monospace, monospace;
+
+  --aie-radius: 4px;
+  --aie-radius-lg: 8px;
+  --aie-radius-pill: 999px;
+  --aie-shadow: 0 1px 3px rgb(60 64 67 / 30%), 0 4px 8px 3px rgb(60 64 67 / 15%);
+  --aie-control: 30px;
+  --aie-indent: 2em;
+
+  background: var(--aie-bg);
+  color: var(--aie-text);
+  font-family: var(--aie-font-ui);
+  font-size: 14px;
+  line-height: 1.45;
+  text-align: start;
+}
+
+@media (pointer: coarse) {
+  .aie {
+    --aie-control: 40px;
+  }
+}
+
+.aie *,
+.aie *::before,
+.aie *::after {
+  box-sizing: border-box;
+}
+
+.aie :focus-visible {
+  outline: 2px solid var(--aie-accent);
+  outline-offset: 1px;
+}
+
+.aie .aie-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* -------------------------------------------------------------------------
+ * Buttons
+ * ---------------------------------------------------------------------- */
+
+.aie .aie-btn,
+.aie .aie-icon-btn,
+.aie .aie-menu-btn,
+.aie .aie-menu__item,
+.aie .aie-symbols__item {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 0;
+  border: 1px solid transparent;
+  border-radius: var(--aie-radius);
+  background: transparent;
+  color: var(--aie-text);
+  font: 500 14px/1.2 var(--aie-font-ui);
+  letter-spacing: normal;
+  text-transform: none;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 120ms, border-color 120ms, color 120ms;
+}
+
+.aie :is(.aie-btn, .aie-icon-btn, .aie-menu-btn, .aie-menu__item) svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  stroke-width: 1.75;
+}
+
+.aie .aie-btn {
+  min-height: 36px;
+  padding: 6px 18px;
+  border-radius: var(--aie-radius-pill);
+}
+
+.aie .aie-btn--sm {
+  min-height: calc(var(--aie-control) - 4px);
+  padding: 3px 12px;
+  font-size: 13px;
+}
+
+.aie .aie-btn--primary {
+  background: var(--aie-accent);
+  color: var(--aie-accent-text);
+}
+
+.aie .aie-btn--secondary {
+  border-color: var(--aie-border-strong);
+  background: var(--aie-surface);
+  color: var(--aie-accent);
+}
+
+.aie .aie-icon-btn {
+  flex: none;
+  width: var(--aie-control);
+  height: var(--aie-control);
+  padding: 0;
+}
+
+.aie .aie-menu-btn {
+  height: var(--aie-control);
+  padding: 0 6px 0 8px;
+}
+
+.aie .aie-menu-btn .aie-menu-btn__chevron {
+  width: 14px;
+  height: 14px;
+  color: var(--aie-muted);
+}
+
+@media (hover: hover) {
+  .aie :is(.aie-btn, .aie-icon-btn, .aie-menu-btn):hover {
+    background: var(--aie-hover);
+  }
+
+  .aie .aie-btn--primary:hover {
+    background: var(--aie-accent-hover);
+  }
+}
+
+.aie :is(.aie-btn, .aie-icon-btn)[aria-pressed='true'],
+.aie .aie-menu-btn[aria-expanded='true'] {
+  background: var(--aie-accent-soft);
+  color: var(--aie-on-accent-soft);
+}
+
+.aie :is(.aie-btn, .aie-icon-btn, .aie-menu-btn, .aie-menu__item):is(:disabled, [aria-disabled='true']) {
+  background: transparent;
+  color: var(--aie-muted);
+  opacity: 0.55;
+  cursor: default;
+}
+
+.aie .aie-btn--primary:is(:disabled, [aria-disabled='true']) {
+  background: var(--aie-muted);
+  color: var(--aie-surface);
+  opacity: 0.8;
+}
+
+/* -------------------------------------------------------------------------
+ * Top layer: tooltip, menu, dialog
+ * ---------------------------------------------------------------------- */
+
+.aie .aie-tooltip,
+.aie .aie-menu {
+  position: fixed;
+  inset: auto;
+  z-index: 1000;
+  margin: 0;
+  font-family: var(--aie-font-ui);
+}
+
+.aie .aie-tooltip {
+  display: flex;
+  gap: 8px;
+  padding: 5px 8px;
+  border: 1px solid transparent;
+  border-radius: var(--aie-radius);
+  background: var(--aie-text);
+  color: var(--aie-surface);
+  font-size: 12px;
+  line-height: 1.3;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.aie .aie-kbd {
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 400;
+  opacity: 0.75;
+}
+
+.aie .aie-menu {
+  min-width: 220px;
+  max-width: calc(100vw - 16px);
+  padding: 6px 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid transparent;
+  border-radius: var(--aie-radius-lg);
+  background: var(--aie-surface);
+  box-shadow: var(--aie-shadow);
+  color: var(--aie-text);
+}
+
+.aie .aie-menu__item {
+  justify-content: flex-start;
+  gap: 10px;
+  width: 100%;
+  min-height: max(32px, var(--aie-control));
+  padding: 4px 16px;
+  border-radius: 0;
+  font-weight: 400;
+  text-align: start;
+}
+
+.aie .aie-menu__item:is(:hover, :focus):not([aria-disabled='true']) {
+  background: var(--aie-hover);
+}
+
+.aie .aie-menu:focus-visible {
+  outline: none;
+}
+
+.aie .aie-menu__item:focus-visible {
+  outline-offset: -2px;
+}
+
+.aie .aie-menu[data-pointer] > * > .aie-menu__item:focus-visible {
+  outline: none;
+}
+
+.aie .aie-menu__icon {
+  display: inline-flex;
+  color: var(--aie-muted);
+}
+
+.aie .aie-menu__label {
+  flex: 1;
+}
+
+.aie .aie-menu__item .aie-kbd {
+  color: var(--aie-muted);
+  font-size: 12px;
+  opacity: 1;
+}
+
+.aie .aie-menu__check {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+
+.aie .aie-menu__item .aie-menu__more {
+  width: 16px;
+  height: 16px;
+  margin-right: -6px;
+}
+
+.aie .aie-menu__item[aria-expanded='true'] {
+  background: var(--aie-hover);
+}
+
+.aie .aie-menu__separator {
+  height: 1px;
+  margin: 6px 0;
+  background: var(--aie-border);
+}
+
+.aie .aie-dialog {
+  position: fixed;
+  inset: 0;
+  width: min(460px, calc(100vw - 24px));
+  height: fit-content;
+  max-width: none;
+  max-height: calc(100dvh - 24px);
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid transparent;
+  border-radius: var(--aie-radius-lg);
+  background: var(--aie-surface);
+  box-shadow: var(--aie-shadow);
+  color: var(--aie-text);
+}
+
+.aie .aie-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.aie .aie-dialog::backdrop {
+  background: rgb(31 31 31 / 45%);
+}
+
+.aie .aie-dialog__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 12px 8px 20px;
+}
+
+.aie .aie-dialog__title {
+  margin: 0;
+  color: inherit;
+  font: 500 18px/1.3 var(--aie-font-ui);
+}
+
+.aie .aie-dialog__body {
+  flex: 1;
+  min-height: 0;
+  padding: 8px 20px 20px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.aie .aie-dialog__footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 20px 18px;
+}
+
+.aie .aie-dialog__spacer {
+  flex: 1;
+}
+
+/* -------------------------------------------------------------------------
+ * Form controls
+ * ---------------------------------------------------------------------- */
+
+.aie .aie-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin: 0;
+}
+
+.aie .aie-form__row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+  gap: 12px;
+}
+
+.aie .aie-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.aie .aie-field__label {
+  margin: 0;
+  padding: 0;
+  color: var(--aie-text);
+  font: 500 13px/1.3 var(--aie-font-ui);
+}
+
+.aie .aie-field__hint {
+  margin: 0;
+  color: var(--aie-muted);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.aie .aie-field__error {
+  margin: 0;
+  color: var(--aie-del);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+/* The empty live region must not add a gap to the form. */
+.aie .aie-field__error:empty {
+  position: absolute;
+}
+
+.aie .aie-input {
+  width: 100%;
+  min-width: 0;
+  min-height: 36px;
+  margin: 0;
+  padding: 6px 10px;
+  border: 1px solid var(--aie-border-strong);
+  border-radius: var(--aie-radius);
+  background: var(--aie-surface);
+  color: var(--aie-text);
+  font: 400 14px/1.4 var(--aie-font-ui);
+}
+
+.aie textarea.aie-input {
+  resize: vertical;
+}
+
+.aie .aie-input--code {
+  font-family: var(--aie-font-mono);
+}
+
+.aie .aie-input::placeholder {
+  color: var(--aie-muted);
+  opacity: 1;
+}
+
+.aie .aie-input:focus-visible {
+  outline-offset: -1px;
+}
+
+.aie .aie-input[aria-invalid='true'] {
+  border-color: var(--aie-del);
+  box-shadow: inset 0 0 0 1px var(--aie-del);
+}
+
+.aie .aie-input:disabled {
+  border-color: var(--aie-border);
+  background: var(--aie-surface-3);
+  color: var(--aie-muted);
+}
+
+/* iOS zooms the page when a focused field is smaller than 16px. */
+@media (pointer: coarse) {
+  .aie .aie-input {
+    min-height: 44px;
+    font-size: 16px;
+  }
+}
+
+.aie .aie-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.aie .aie-check input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 2px 0 0;
+  accent-color: var(--aie-accent);
+}
+
+.aie .aie-check:has(:disabled) {
+  color: var(--aie-muted);
+  cursor: default;
+}
+
+.aie :is(.aie-choice, .aie-origin) {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.aie :is(.aie-choice, .aie-origin) > legend {
+  margin-bottom: 6px;
+}
+
+.aie .aie-choice__options {
+  display: flex;
+  border: 1px solid var(--aie-border-strong);
+  border-radius: var(--aie-radius);
+}
+
+.aie .aie-choice__option {
+  position: relative;
+  flex: 1;
+  cursor: pointer;
+}
+
+.aie .aie-choice__option + .aie-choice__option {
+  border-inline-start: 1px solid var(--aie-border-strong);
+}
+
+.aie .aie-choice__option input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+
+.aie .aie-choice__option span {
+  display: block;
+  padding: 7px 8px;
+  border-radius: 3px;
+  font-size: 13px;
+  text-align: center;
+}
+
+.aie .aie-choice__option input:checked + span {
+  background: var(--aie-accent-soft);
+  color: var(--aie-on-accent-soft);
+  font-weight: 500;
+}
+
+.aie .aie-choice__option input:focus-visible + span {
+  outline: 2px solid var(--aie-accent);
+  outline-offset: 2px;
+}
+
+/* Numbering */
+
+.aie .aie-num-preview {
+  display: grid;
+  gap: 6px;
+  padding: 14px 16px;
+  border: 1px solid var(--aie-border);
+  border-radius: var(--aie-radius);
+  background: var(--aie-surface-3);
+}
+
+.aie .aie-num-preview__row {
+  display: contents;
+}
+
+.aie .aie-num-preview {
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  column-gap: 14px;
+}
+
+.aie .aie-num-preview__label {
+  min-height: 1.5em;
+  font: 400 16px/1.5 var(--aie-font-doc);
+  font-variant-numeric: tabular-nums lining-nums;
+  white-space: pre;
+}
+
+.aie .aie-num-preview__line {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--aie-border);
+}
+
+.aie .aie-num-preview__row:nth-child(even) .aie-num-preview__line {
+  width: 72%;
+}
+
+.aie .aie-origin__option {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin-bottom: 8px;
+}
+
+.aie .aie-origin__start {
+  width: 110px;
+}
+
+.aie .aie-origin__reason {
+  display: block;
+}
+
+/* Formula */
+
+.aie .aie-snippets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: -6px;
+}
+
+.aie .aie-math-preview {
+  display: flex;
+  min-height: 84px;
+  padding: 12px 16px;
+  overflow-x: auto;
+  border: 1px solid var(--aie-border);
+  border-radius: var(--aie-radius);
+  background: var(--aie-surface-3);
+}
+
+/* Auto margins center without cutting off the start of a wide formula. */
+.aie .aie-math-preview > * {
+  margin: auto;
+}
+
+.aie .aie-math-preview .katex-display {
+  margin: 0;
+}
+
+.aie .aie-math-preview__empty {
+  color: var(--aie-muted);
+  font-size: 13px;
+}
+
+/* Image */
+
+.aie .aie-drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 20px 16px;
+  border: 1px dashed var(--aie-border-strong);
+  border-radius: var(--aie-radius);
+  background: var(--aie-surface-3);
+  text-align: center;
+}
+
+.aie .aie-drop.is-dragging {
+  border-color: var(--aie-accent);
+  border-style: solid;
+  background: var(--aie-accent-soft);
+}
+
+.aie .aie-drop > svg {
+  width: 24px;
+  height: 24px;
+  color: var(--aie-muted);
+  stroke-width: 1.5;
+}
+
+.aie .aie-drop__name {
+  margin: 0;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.aie .aie-drop + .aie-field__error {
+  margin-top: 6px;
+}
+
+/* Symbols */
+
+.aie .aie-symbols {
+  display: grid;
+  gap: 16px;
+}
+
+.aie .aie-symbols__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(40px, 1fr));
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.aie .aie-symbols__item {
+  height: 40px;
+  padding: 0;
+  border-color: var(--aie-border);
+  font: 400 18px/1 var(--aie-font-doc);
+}
+
+.aie .aie-symbols__item:hover {
+  border-color: var(--aie-accent);
+  background: var(--aie-accent-soft);
+}
+
+/* -------------------------------------------------------------------------
+ * Toolbar
+ * ---------------------------------------------------------------------- */
+
+.aie .aie-toolbar {
+  container: aie-toolbar / inline-size;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.aie .aie-toolbar__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 0;
+  width: 100%;
+  min-height: 40px;
+  padding: 4px 12px;
+  /* A true pill on one line, still sensible corners once it wraps. */
+  border-radius: 20px;
+  background: var(--aie-surface-2);
+}
+
+.aie .aie-toolbar__row--context {
+  width: auto;
+  max-width: 100%;
+  min-height: 36px;
+}
+
+.aie .aie-toolbar__group {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+}
+
+.aie .aie-toolbar .aie-btn {
+  padding-inline: 8px;
+  border-radius: var(--aie-radius);
+  font-weight: 400;
+}
+
+.aie .aie-toolbar .aie-menu-btn {
+  font-weight: 400;
+}
+
+/* The rule belongs to the group before it, so a wrapped line never starts with one. */
+.aie .aie-toolbar__group:not(:last-child)::after {
+  content: '';
+  align-self: center;
+  width: 1px;
+  height: 20px;
+  margin: 0 6px;
+  background: var(--aie-border);
+}
+
+.aie .aie-toolbar__group-name {
+  padding: 0 4px;
+  color: var(--aie-muted);
+  font-size: 12px;
+}
+
+.aie .aie-toolbar .aie-toolbar__style {
+  justify-content: space-between;
+  width: 124px;
+}
+
+.aie .aie-toolbar .aie-toolbar__style span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.aie .aie-toolbar__numbering {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Menu bar */
+
+.aie .aie-menubar {
+  display: flex;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.aie .aie-menubar::-webkit-scrollbar {
+  display: none;
+}
+
+.aie .aie-menubar .aie-menu-btn {
+  flex: none;
+  height: max(26px, calc(var(--aie-control) - 4px));
+  padding: 0 8px;
+  font-weight: 400;
+}
+
+.aie .aie-menubar .aie-menu-btn:focus-visible {
+  outline-offset: -2px;
+}
+
+/* Several wrapped rows would crowd out the document, so narrow toolbars scroll. */
+@container aie-toolbar (max-width: 640px) {
+  .aie .aie-toolbar__row {
+    flex-wrap: nowrap;
+    border-radius: var(--aie-radius-pill);
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-padding: 0 24px;
+    scrollbar-width: none;
+  }
+
+  .aie .aie-toolbar__row::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* -------------------------------------------------------------------------
+ * Document
+ * ---------------------------------------------------------------------- */
+
+.aie .ProseMirror {
+  position: relative;
+  min-height: 6em;
+  outline: none;
+  color: var(--aie-text);
+  font-family: var(--aie-font-doc);
+  font-size: 14.667px;
+  font-variant-ligatures: none;
+  font-feature-settings: 'liga' 0;
+  line-height: 1.38;
+  white-space: pre-wrap;
+  white-space: break-spaces;
+  overflow-wrap: break-word;
+  caret-color: var(--aie-accent);
+}
+
+.aie .ProseMirror > * {
+  margin: 0 0 0.8em;
+}
+
+.aie .ProseMirror > :first-child {
+  margin-top: 0;
+}
+
+.aie .ProseMirror p {
+  margin: 0 0 0.8em;
+}
+
+.aie .ProseMirror :is(li, blockquote, td, th) > :last-child {
+  margin-bottom: 0;
+}
+
+.aie .ProseMirror :is(h1, h2, h3, h4) {
+  color: inherit;
+  font-family: inherit;
+  font-weight: 400;
+  line-height: 1.25;
+  letter-spacing: normal;
+  break-after: avoid;
+}
+
+/* 20, 16, 14 and 12pt over 11pt text. */
+.aie .ProseMirror h1 {
+  margin: 1em 0 0.3em;
+  font-size: 1.818em;
+}
+
+.aie .ProseMirror h2 {
+  margin: 1.1em 0 0.3em;
+  font-size: 1.455em;
+}
+
+.aie .ProseMirror h3 {
+  margin: 1.1em 0 0.3em;
+  color: #434343;
+  font-size: 1.273em;
+}
+
+.aie .ProseMirror h4 {
+  margin: 1.2em 0 0.3em;
+  color: #5f6368;
+  font-size: 1.091em;
+}
+
+.aie .ProseMirror a {
+  color: var(--aie-link);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+  cursor: text;
+}
+
+/* Lists */
+
+.aie .ProseMirror :is(ul, ol) {
+  margin: 0 0 0.8em;
+}
+
+.aie .ProseMirror ul {
+  padding-left: 1.6em;
+  list-style: disc;
+}
+
+.aie .ProseMirror ul ul {
+  list-style-type: circle;
+}
+
+.aie .ProseMirror ul ul ul {
+  list-style-type: square;
+}
+
+.aie .ProseMirror ul > li::marker {
+  color: var(--aie-muted);
+}
+
+/*
+ * `--label-width` is set on each list to its longest label, in ch. Labels hang
+ * in that space, so [0001] paragraphs line up whatever the number.
+ */
+.aie .ProseMirror ol {
+  --aie-label-space: max(1.6em, calc(var(--label-width, 2ch) + 0.75em));
+  padding-left: var(--aie-label-space);
+  list-style: none;
+}
+
+.aie .ProseMirror li {
+  position: relative;
+  margin: 0 0 0.35em;
+}
+
+.aie .ProseMirror li > p {
+  margin-bottom: 0.35em;
+}
+
+.aie .ProseMirror li > :is(ul, ol) {
+  margin: 0.35em 0 0;
+}
+
+.aie .ProseMirror ol > li::before {
+  content: attr(data-label);
+  position: absolute;
+  top: 0;
+  left: calc(-1 * var(--aie-label-space));
+  font-variant-numeric: tabular-nums lining-nums;
+  text-align: left;
+  white-space: pre;
+}
+
+/* Indented paragraphs */
+
+.aie .ProseMirror [data-indent] {
+  margin-left: calc(var(--aie-level) * var(--aie-indent));
+}
+
+.aie .ProseMirror [data-indent='1'] { --aie-level: 1; }
+.aie .ProseMirror [data-indent='2'] { --aie-level: 2; }
+.aie .ProseMirror [data-indent='3'] { --aie-level: 3; }
+.aie .ProseMirror [data-indent='4'] { --aie-level: 4; }
+.aie .ProseMirror [data-indent='5'] { --aie-level: 5; }
+.aie .ProseMirror [data-indent='6'] { --aie-level: 6; }
+.aie .ProseMirror [data-indent='7'] { --aie-level: 7; }
+.aie .ProseMirror [data-indent='8'] { --aie-level: 8; }
+
+@media (max-width: 600px) {
+  .aie {
+    --aie-indent: 1em;
+  }
+}
+
+/* Quote and code */
+
+.aie .ProseMirror blockquote {
+  margin: 0 0 0.8em;
+  padding: 0.1em 0 0.1em 1.1em;
+  border-left: 3px solid var(--aie-border);
+  color: var(--aie-muted);
+}
+
+.aie .ProseMirror :is(code, pre) {
+  font-family: var(--aie-font-mono);
+  font-size: 0.86em;
+}
+
+.aie .ProseMirror :not(pre) > code {
+  padding: 0.1em 0.3em;
+  border-radius: 3px;
+  background: var(--aie-surface-3);
+  box-shadow: inset 0 0 0 1px var(--aie-border);
+  color: inherit;
+}
+
+.aie .ProseMirror pre {
+  padding: 0.9em 1.1em;
+  overflow-x: auto;
+  border: 1px solid var(--aie-border);
+  border-radius: var(--aie-radius);
+  background: var(--aie-surface-3);
+  color: inherit;
+  line-height: 1.5;
+  tab-size: 2;
+  white-space: pre;
+}
+
+.aie .ProseMirror pre code {
+  padding: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+
+/* Tables */
+
+.aie .ProseMirror .tableWrapper {
+  overflow-x: auto;
+}
+
+.aie .ProseMirror table {
+  width: 100%;
+  margin: 0;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.aie .ProseMirror :is(td, th) {
+  position: relative;
+  min-width: 48px;
+  padding: 0.4em 0.5em;
+  border: 1px solid var(--aie-table-border);
+  color: inherit;
+  text-align: start;
+  vertical-align: top;
+}
+
+.aie .ProseMirror th {
+  background: var(--aie-surface-3);
+  font-weight: 600;
+}
+
+.aie .ProseMirror .selectedCell::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background: var(--aie-accent);
+  opacity: 0.16;
+  pointer-events: none;
+}
+
+.aie .ProseMirror .column-resize-handle {
+  position: absolute;
+  top: 0;
+  right: -2px;
+  bottom: 0;
+  z-index: 3;
+  width: 3px;
+  background: var(--aie-accent);
+  pointer-events: none;
+}
+
+.aie .ProseMirror.resize-cursor {
+  cursor: col-resize;
+}
+
+/* Figures */
+
+.aie .ProseMirror figure {
+  margin: 1.4em 0;
+}
+
+.aie .ProseMirror figure img {
+  display: block;
+  height: auto;
+  min-height: 24px;
+  max-width: 100%;
+  margin: 0 auto;
+  cursor: default;
+}
+
+.aie .ProseMirror figcaption {
+  margin-top: 0.6em;
+  color: var(--aie-muted);
+  font-size: 0.91em;
+  text-align: center;
+}
+
+.aie .ProseMirror figcaption.is-empty::before {
+  content: 'Add a caption';
+  float: left;
+  width: 100%;
+  height: 0;
+  font-style: italic;
+  pointer-events: none;
+}
+
+.aie .ProseMirror[contenteditable='false'] figcaption.is-empty {
+  display: none;
+}
+
+/* Formulas */
+
+.aie .ProseMirror .tiptap-mathematics-render {
+  border-radius: 3px;
+}
+
+.aie .ProseMirror .tiptap-mathematics-render--editable {
+  cursor: pointer;
+}
+
+.aie .ProseMirror [data-type='inline-math'] {
+  padding: 0 0.1em;
+}
+
+.aie .ProseMirror [data-type='block-math'] {
+  padding: 0.6em 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  text-align: center;
+}
+
+.aie .ProseMirror [data-type='block-math'] .katex-display {
+  margin: 0;
+}
+
+@media (hover: hover) {
+  .aie .ProseMirror .tiptap-mathematics-render--editable:hover {
+    background: var(--aie-accent-soft);
+  }
+}
+
+.aie .ProseMirror :is(.inline-math-error, .block-math-error, .katex-error) {
+  color: var(--aie-del) !important;
+  font-family: var(--aie-font-mono);
+  font-size: 0.86em;
+}
+
+/* Breaks */
+
+.aie .ProseMirror hr {
+  height: 0;
+  margin: 1.6em 0;
+  border: 0;
+  border-top: 1px solid var(--aie-border-strong);
+}
+
+.aie .ProseMirror [data-type='page-break'] {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 1.8em 0;
+  color: var(--aie-muted);
+  font: 500 12px/1 var(--aie-font-ui);
+  cursor: default;
+  user-select: none;
+}
+
+.aie .ProseMirror [data-type='page-break']::before {
+  content: 'Page break';
+  order: 1;
+}
+
+.aie .ProseMirror [data-type='page-break']::after {
+  content: '';
+  order: 2;
+  flex: 1;
+  border-top: 1px dashed var(--aie-border-strong);
+}
+
+/* Editing state */
+
+.aie .ProseMirror p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  color: var(--aie-muted);
+  pointer-events: none;
+}
+
+.aie .ProseMirror .ProseMirror-selectednode {
+  border-radius: 2px;
+  outline: 2px solid var(--aie-accent);
+  outline-offset: 3px;
+}
+
+.aie .ProseMirror .ProseMirror-gapcursor {
+  position: absolute;
+  display: none;
+  margin: 0;
+  pointer-events: none;
+}
+
+.aie .ProseMirror .ProseMirror-gapcursor::after {
+  content: '';
+  position: absolute;
+  top: -2px;
+  display: block;
+  width: 24px;
+  border-top: 2px solid var(--aie-accent);
+  animation: aie-caret 1.1s steps(2, start) infinite;
+}
+
+.aie .ProseMirror-focused .ProseMirror-gapcursor {
+  display: block;
+}
+
+@keyframes aie-caret {
+  to {
+    visibility: hidden;
+  }
+}
+
+/* -------------------------------------------------------------------------
+ * User preferences
+ * ---------------------------------------------------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .aie *,
+  .aie *::before,
+  .aie *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* Backgrounds disappear in forced colors, so state is redrawn with system colors. */
+@media (forced-colors: active) {
+  .aie :is(.aie-btn, .aie-icon-btn)[aria-pressed='true'],
+  .aie .aie-choice__option input:checked + span,
+  .aie .aie-menu__item:is(:hover, :focus) {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+
+  .aie :is(.aie-btn, .aie-icon-btn, .aie-menu-btn, .aie-menu__item):is(:disabled, [aria-disabled='true']) {
+    color: GrayText;
+    opacity: 1;
+  }
+
+  .aie :is(.aie-toolbar__group:not(:last-child)::after, .aie-menu__separator, .aie-num-preview__line) {
+    background: CanvasText;
+  }
+
+  .aie .aie-toolbar__group:not(:last-child)::after {
+    background: CanvasText;
+  }
+
+  .aie .ProseMirror .selectedCell::after {
+    background: Highlight;
+    opacity: 0.4;
+  }
+}

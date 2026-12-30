@@ -1,0 +1,164 @@
+# AI Editor
+
+An embeddable rich-text editor for web applications, built on Tiptap's open-source core. It adds
+real custom list numbering (`[0001]`, `[0002]`), an AI assistant whose edits arrive as suggestions
+to accept or reject, and Word and PDF export that runs in the browser.
+
+It needs no Tiptap account, paid extension or hosted editor service. The host application owns
+documents, users, access control and saving.
+
+## Run the demo
+
+Requires Node.js 20.9 or later.
+
+```bash
+npm install
+npm run dev        # http://localhost:3000
+```
+
+The demo keeps its document in this browser's local storage. That stands in for a host's backend
+and is not production persistence.
+
+| Command | Purpose |
+|---|---|
+| `npm run build`, `npm start` | Production build of the demo |
+| `npm run build:lib` | Builds the installable package into `dist/` |
+| `npm run typecheck`, `npm run lint`, `npm test` | Checks |
+
+## Configure AI
+
+Without configuration the assistant says so, and the rest of the editor works. Copy `.env.example`
+to `.env.local`, set one provider, and restart the server.
+
+| Provider | Variables |
+|---|---|
+| Anthropic Claude | `AI_PROVIDER=anthropic`, `ANTHROPIC_API_KEY`, optional `ANTHROPIC_MODEL` (default `claude-opus-5-6`) |
+| OpenAI | `AI_PROVIDER=openai`, `OPENAI_API_KEY`, `OPENAI_MODEL` (must support Structured Outputs) |
+| Development mock | `AI_PROVIDER=mock`. Canned output, labelled "Mock" everywhere, refused in production |
+
+- Keys are read on the server only. Never prefix them with `NEXT_PUBLIC_`.
+- Providers bill API usage to your account.
+- `claude-opus-5-6` requires 30-day data retention. Organisations with zero data retention should
+  set `ANTHROPIC_MODEL=claude-opus-5-5` unless Anthropic has authorised them.
+- If Claude declines a request, a server-side fallback may let another Claude model answer it.
+- The demo route has no sign-in, so a production build rejects AI requests unless
+  `AI_DEMO_ALLOW_PUBLIC=true`. Anyone who can open the site can then spend your API budget.
+
+## Integrate it
+
+```tsx
+'use client';
+import { AiEditor, createHttpAiAdapter } from 'ai-editor';
+
+const ai = createHttpAiAdapter({ endpoint: '/api/ai' });
+
+export function DocumentPage({ record, user }) {
+  return (
+    <div style={{ height: '100dvh' }}>
+      <AiEditor
+        key={record.id}                              // remount to switch documents
+        title={record.title}
+        initialContent={record.doc}
+        initialSuggestions={record.suggestions}
+        user={{ id: user.id, name: user.name }}
+        onSave={async ({ doc, suggestions }) => {    // reject to show "Not saved"
+          const response = await fetch(`/api/documents/${record.id}`, {
+            method: 'PUT',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ doc, suggestions }),
+          });
+          if (!response.ok) throw new Error('The server did not accept the document.');
+        }}
+        autosaveDelay={2000}
+        onImageUpload={async (file) => ({ src: await uploadToYourStorage(file) })}
+        ai={ai}
+        allowDocumentContext                         // off by default
+        onSuggestionEvent={(event, pending) => audit(event, pending)}
+        features={{ pageBreaks: false }}
+      />
+    </div>
+  );
+}
+```
+
+The AI endpoint is a server route in your application:
+
+```ts
+// app/api/ai/route.ts
+import { createAiRouteHandlers } from 'ai-editor/server';
+
+export const { GET, POST } = createAiRouteHandlers({
+  authorize: async (request) => Boolean(await getSession(request)), // also rate-limit here
+});
+```
+
+A complete working host is in [`src/app/DemoHost.tsx`](src/app/DemoHost.tsx).
+
+### Props
+
+| Prop | Purpose |
+|---|---|
+| `initialContent`, `initialSuggestions` | Stored document and its pending suggestions. Read on mount |
+| `onChange(snapshot)` | Called about 250 ms after edits and review actions |
+| `onSave(snapshot)`, `autosaveDelay` | Persistence. "Saved" appears only after the promise resolves |
+| `saveStatus` | Overrides the displayed save state |
+| `user`, `readOnly` | Reviewer identity for events; view-only mode |
+| `features` | Turns controls on or off (`EditorFeatures`) |
+| `onImageUpload(file)` | Stores an image and returns `{ src, alt }`. Without it, only image URLs work |
+| `insertActions` | Extra entries for the Insert menu |
+| `ai`, `allowDocumentContext` | AI adapter; permission to send the whole document |
+| `onSuggestionEvent(event, pending)` | `added`, `accepted`, `rejected`, `discarded`, `restored` |
+| `exportService`, `onExport(result)` | Replace the exporters, or receive the file instead of a download |
+
+A `ref` exposes `getSnapshot()`, `save()`, `acceptSuggestions()`, `rejectSuggestions()`,
+`exportDocument(format)` and the Tiptap `editor`.
+
+To use a different AI backend, implement `AiAdapter` in the browser, or pass a custom `provider` to
+`createAiRouteHandlers`. To restyle, override the `--aie-*` CSS variables on `.aie`.
+
+## How it works
+
+| Area | Location |
+|---|---|
+| Public API and contracts | [`src/editor/index.ts`](src/editor/index.ts), [`src/editor/types.ts`](src/editor/types.ts) |
+| Editor component | [`src/editor/AiEditor.tsx`](src/editor/AiEditor.tsx) |
+| Numbering engine | [`src/editor/numbering/numbering.ts`](src/editor/numbering/numbering.ts) |
+| Suggestions and review | [`src/editor/suggestions/`](src/editor/suggestions) |
+| Word and PDF export | [`src/editor/export/`](src/editor/export) |
+| AI server handlers | [`src/server/ai/`](src/server/ai) |
+| Document JSON | [`docs/document-model.md`](docs/document-model.md) |
+
+**Suggestions stay out of the document.** Pending edits are stored beside the document JSON and
+drawn on top of it. Saves and exports therefore contain accepted text only; the export dialog says
+so when suggestions are pending. If you edit text that a suggestion targets, the suggestion is
+marked outdated and cannot be accepted until you undo the edit.
+
+**Disabled features hide controls, not content.** The schema stays the same, so existing documents
+still open.
+
+## Limitations
+
+- Change tracking covers AI suggestions, not manual edits.
+- There is no font family, font size or text colour control, no header or footer editing, and no
+  live pagination: the canvas is one continuous page.
+- AI edits text blocks. It can read block formulas and images' captions but cannot change formulas,
+  images or table structure. New AI blocks are paragraphs, headings or list items.
+- "Continue previous list" follows the last list with the same format at the same nesting depth.
+- Pasted HTML images are dropped unless they are inside a `<figure>`. Pasted or dropped image files
+  go through `onImageUpload`.
+- Real-time collaboration and Word import are not included.
+- Export: see [`docs/export-limitations.md`](docs/export-limitations.md).
+
+## Dependencies and licences
+
+All runtime dependencies permit commercial use.
+
+| Package | Licence |
+|---|---|
+| Tiptap core, React, StarterKit, table, text-align, mathematics (`@tiptap/*`) | MIT |
+| Next.js, React, KaTeX, docx, pdfmake | MIT |
+| JSZip | MIT (dual-licensed with GPL-3.0; used under MIT) |
+| MathJax (`mathjax-full`), `@anthropic-ai/sdk`, `openai` | Apache-2.0 |
+| lucide-react | ISC |
+
+The mathematics extension is Tiptap's open-source MIT package, not a Pro extension.

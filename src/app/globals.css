@@ -1,0 +1,38 @@
+/* Demo page only. The editor's own styles live in src/editor/styles. */
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+.demo {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+}
+.demo-bar {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  padding: 6px 16px;
+  background: #16232b;
+  color: #dfe7ea;
+  font: 13px/1.6 system-ui, sans-serif;
+}
+.demo-bar button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.demo-bar button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+.demo-editor {
+  flex: 1;
+  min-height: 0;
+}

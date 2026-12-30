@@ -3,27 +3,30 @@ import { resolve } from 'node:path';
 import { folderStorage } from './folderStorage';
 import { s3Storage, type S3Settings } from './s3Storage';
 
-export interface PictureStorage {
+export interface FileStorage {
   put(key: string, bytes: Uint8Array, contentType: string): Promise<void>;
   /** Null when there is nothing under `key`. */
   get(key: string): Promise<Uint8Array | null>;
 }
 
-let storage: PictureStorage | undefined;
+let storage: FileStorage | undefined;
+
+/** Whether files go to S3, and not to a folder on this computer. */
+export const usesS3 = (): boolean => setting('S3_BUCKET') !== undefined;
 
 /** S3 when S3_BUCKET is set, otherwise a folder on this computer. */
-export function pictureStorage(): PictureStorage {
+export function fileStorage(): FileStorage {
   return (storage ??= createStorage());
 }
 
-function createStorage(): PictureStorage {
+function createStorage(): FileStorage {
   const bucket = setting('S3_BUCKET');
   if (bucket) return s3Storage(s3Settings(bucket));
   return folderStorage(resolve(/* turbopackIgnore: true */ setting('DOCUMENTS_DIR') ?? 'data'));
 }
 
 function s3Settings(bucket: string): S3Settings {
-  const prefix = required('S3_PREFIX', 'for example "dev" or "prod", so that they never share pictures');
+  const prefix = required('S3_PREFIX', 'for example "dev" or "prod", so that they never share files');
   if (!/^[A-Za-z0-9_-]+$/.test(prefix)) throw new Error('S3_PREFIX may only contain letters, digits, "-" and "_".');
   const endpoint = setting('S3_ENDPOINT');
   if (endpoint && !(/^https?:\/\//.test(endpoint) && URL.canParse(endpoint))) {

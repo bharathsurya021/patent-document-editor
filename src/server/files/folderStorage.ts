@@ -2,11 +2,11 @@ import 'server-only';
 import { randomUUID } from 'node:crypto';
 import { mkdir, open, readFile, rename, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import type { PictureStorage } from './storage';
+import type { FileStorage } from './storage';
 
 const RENAME_ATTEMPTS = 6;
 
-export function folderStorage(root: string): PictureStorage {
+export function folderStorage(root: string): FileStorage {
   return {
     async put(key, bytes) {
       const path = join(root, key);

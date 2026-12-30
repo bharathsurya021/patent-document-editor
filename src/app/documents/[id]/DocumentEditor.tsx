@@ -1,9 +1,16 @@
 'use client';
 
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
-import { AiEditor, createHttpAiAdapter, type AiEditorHandle, type EditorSnapshot, type InsertAction } from '@/editor';
+import {
+  AiEditor,
+  createHttpAiAdapter,
+  exportDocument,
+  type AiEditorHandle,
+  type EditorSnapshot,
+  type InsertAction,
+} from '@/editor';
 import type { StoredDocument } from '@/server/documents/types';
-import { messageOf, renameDocument, saveDocument, saveVersion, uploadImage } from '../api';
+import { messageOf, renameDocument, saveDocument, saveVersion, saveVersionCopy, uploadImage } from '../api';
 import { useFreshPage } from '../useFreshPage';
 
 const ai = createHttpAiAdapter({ endpoint: '/api/ai' });
@@ -17,14 +24,20 @@ const INSERT_ACTIONS: InsertAction[] = [
   },
 ];
 
+interface Props {
+  stored: StoredDocument;
+  /** Also store a Word file of every named version. */
+  copyVersions: boolean;
+}
+
 /** Example host: loads and saves one document, stores its pictures and connects the AI endpoint. */
-export function DocumentEditor({ stored }: { stored: StoredDocument }) {
+export function DocumentEditor({ stored, copyVersions }: Props) {
   const editor = useRef<AiEditorHandle>(null);
   /** What the next save is based on. The server refuses it if another tab saved since. */
   const revision = useRef(stored.revision);
   const [tab] = useState(() => crypto.randomUUID());
   const [title, setTitle] = useState(stored.title);
-  const [renameError, setRenameError] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
   useFreshPage();
 
   useEffect(() => {
@@ -54,9 +67,22 @@ export function DocumentEditor({ stored }: { stored: StoredDocument }) {
     setTitle(next);
     try {
       await renameDocument(stored.id, next);
-      setRenameError(null);
+      setProblem(null);
     } catch (cause) {
-      setRenameError(`The new name was not saved. ${messageOf(cause)}`);
+      setProblem(`The new name was not saved. ${messageOf(cause)}`);
+    }
+  };
+
+  const keepVersion = async (name: string, snapshot: EditorSnapshot) => {
+    const version = await saveVersion(stored.id, name, snapshot);
+    if (!copyVersions) return;
+    try {
+      const { blob } = await exportDocument({ format: 'docx', title, doc: snapshot.doc });
+      await saveVersionCopy(stored.id, version, blob);
+      setProblem(null);
+    } catch (cause) {
+      // Not a failure of the version: saving it again would add a second one.
+      setProblem(`“${name}” is in Version history, but its Word copy was not stored. ${messageOf(cause)}`);
     }
   };
 
@@ -78,7 +104,7 @@ export function DocumentEditor({ stored }: { stored: StoredDocument }) {
         <a href={`/documents/${stored.id}/history`} onClick={(event) => void leave(event)}>
           Version history
         </a>
-        {renameError && <span role="alert">{renameError}</span>}
+        {problem && <span role="alert">{problem}</span>}
       </nav>
       <main className="app-page__editor">
         <AiEditor
@@ -89,9 +115,7 @@ export function DocumentEditor({ stored }: { stored: StoredDocument }) {
           initialSuggestions={stored.snapshot.suggestions}
           onSave={save}
           autosaveDelay={AUTOSAVE_DELAY_MS}
-          onSaveVersion={async (name, snapshot) => {
-            await saveVersion(stored.id, name, snapshot);
-          }}
+          onSaveVersion={keepVersion}
           onImageUpload={uploadImage}
           ai={ai}
           allowDocumentContext

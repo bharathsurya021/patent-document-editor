@@ -8,7 +8,8 @@ export function POST(request: Request, { params }: RouteContext<'/api/documents/
     const { id } = await params;
     const { name, snapshot } = await readJson(request);
     const versionName = titleFrom(name, 'A version needs a name.');
-    if (!(await documentStore(userId).addVersion(id, versionName, snapshotFrom(snapshot)))) throw notFound();
-    return {};
+    const version = await documentStore(userId).addVersion(id, versionName, snapshotFrom(snapshot));
+    if (!version) throw notFound();
+    return { id: version };
   });
 }

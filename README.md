@@ -27,6 +27,8 @@ restore deleted documents. Each person sees only their own; sharing is not inclu
 
 - **Where things are:** accounts, documents and versions are in Postgres. Pictures are in S3, or in
   `DOCUMENTS_DIR` while `S3_BUCKET` is empty. A backup needs both.
+- **Word copies in S3:** with a bucket set, each named version is also stored there as a Word file, under
+  `documents/<account>/<document>/`. The application never reads or deletes these copies.
 - **Development and production in one bucket:** `S3_PREFIX` starts every path, as in
   `dev/images/…` and `prod/images/…`. Give each its own database too.
 - **Documents from the earlier file storage:** create an account, then run

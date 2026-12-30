@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { cache } from 'react';
 import { requireUser } from '@/server/auth/session';
 import { documentStore } from '@/server/documents/store';
+import { usesS3 } from '@/server/files/storage';
 import { DocumentEditor } from './DocumentEditor';
 
 export const dynamic = 'force-dynamic';
@@ -18,5 +19,5 @@ export async function generateMetadata({ params }: PageProps<'/documents/[id]'>)
 export default async function Page({ params }: PageProps<'/documents/[id]'>) {
   const stored = await load((await params).id);
   if (!stored || stored.deletedAt) notFound();
-  return <DocumentEditor stored={stored} />;
+  return <DocumentEditor stored={stored} copyVersions={usesS3()} />;
 }

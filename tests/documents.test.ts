@@ -2,6 +2,7 @@ import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { EditorSnapshot } from '@/editor';
 import type { Database } from '@/server/db';
 import { titleFrom } from '@/server/documents/http';
+import { copyName } from '@/server/documents/copies';
 import { imageType } from '@/server/documents/imageType';
 import { DocumentStore } from '@/server/documents/store';
 import type { VersionKind, VersionSummary } from '@/server/documents/types';
@@ -110,9 +111,9 @@ describe('DocumentStore', () => {
 
   it('keeps a named version apart from the current text, for good', async () => {
     const { id } = await store.create('A', text('one'));
-    expect(await store.addVersion(id, 'Sent to client', text('draft'))).toBe(true);
+    const added = await store.addVersion(id, 'Sent to client', text('draft'));
     const [version] = await store.versions(id);
-    expect(version).toMatchObject({ kind: 'named', name: 'Sent to client' });
+    expect(version).toMatchObject({ id: added, kind: 'named', name: 'Sent to client' });
     expect(await store.read(id)).toMatchObject({ revision: 1, snapshot: text('one') });
     expect(expired([version], new Date('2030-01-01'))).toEqual([]);
     await store.restore(id, version.id);
@@ -145,7 +146,7 @@ describe('DocumentStore', () => {
       expect(await store.update(unknown, { title: 'x' })).toBe(false);
       expect(await store.destroy(unknown)).toBe(false);
       expect(await store.versions(unknown)).toEqual([]);
-      expect(await store.addVersion(unknown, 'x', text('x'))).toBe(false);
+      expect(await store.addVersion(unknown, 'x', text('x'))).toBeNull();
       expect(await store.readVersion(id, unknown)).toBeNull();
       expect(await store.restore(id, unknown)).toBe(false);
     }
@@ -175,7 +176,7 @@ describe('DocumentStore', () => {
     expect(await other.update(id, { deleted: false })).toBe(false);
     expect(await other.destroy(id)).toBe(false);
     expect(await other.versions(id)).toEqual([]);
-    expect(await other.addVersion(id, 'x', text('x'))).toBe(false);
+    expect(await other.addVersion(id, 'x', text('x'))).toBeNull();
     for (const document of [id, own.id]) {
       expect(await other.readVersion(document, versions[0].id)).toBeNull();
       expect(await other.restore(document, versions[0].id)).toBe(false);
@@ -207,5 +208,16 @@ describe('imageType', () => {
     expect(imageType(bytes('<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg"/>'))).toBe('svg');
     expect(imageType(bytes('<html><svg></svg></html>'))).toBeNull();
     expect(imageType(bytes('MZ'))).toBeNull();
+  });
+});
+
+describe('copyName', () => {
+  const nameOf = (name: string) => copyName({ id: 'x', kind: 'named', savedAt: '2026-12-30T20:15:30.123Z', name });
+  it('starts with the time and keeps the name', () => {
+    expect(nameOf('Sent to client')).toBe('2026-12-30 201530 Sent to client.docx');
+  });
+  it('cannot lead to another folder', () => {
+    expect(nameOf('../../x\\y:z')).toBe('2026-12-30 201530 .. .. x y z.docx');
+    expect(nameOf('é'.repeat(200))).toBe(`2026-12-30 201530 ${'é'.repeat(80)}.docx`);
   });
 });

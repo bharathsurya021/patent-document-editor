@@ -1,6 +1,6 @@
 import 'server-only';
 import { GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
-import type { PictureStorage } from './storage';
+import type { FileStorage } from './storage';
 
 export interface S3Settings {
   bucket: string;
@@ -15,7 +15,7 @@ const CONNECTION_TIMEOUT = 3_000;
 /** For a whole upload or download, repeated attempts included. */
 const TOTAL_TIMEOUT = 60_000;
 
-export function s3Storage(settings: S3Settings, timeout = TOTAL_TIMEOUT): PictureStorage {
+export function s3Storage(settings: S3Settings, timeout = TOTAL_TIMEOUT): FileStorage {
   const { bucket, prefix, region, endpoint, credentials } = settings;
   const client = new S3Client({
     region,
@@ -36,7 +36,7 @@ export function s3Storage(settings: S3Settings, timeout = TOTAL_TIMEOUT): Pictur
           abortSignal: AbortSignal.timeout(timeout),
         });
       } catch (error) {
-        throw new Error(`S3 could not store a picture: ${reason(error)}`);
+        throw new Error(`S3 could not store a file: ${reason(error)}`);
       }
     },
     async get(key) {
@@ -47,11 +47,11 @@ export function s3Storage(settings: S3Settings, timeout = TOTAL_TIMEOUT): Pictur
       } catch (error) {
         if (isMissing(error)) return null;
         if (isDenied(error)) {
-          // S3 answers this for a missing picture too, unless the key may list the bucket.
-          console.error(`[pictures] S3 denied reading ${prefix}/${key}: it is missing, or s3:GetObject is not allowed.`);
+          // S3 answers this for a missing file too, unless the key may list the bucket.
+          console.error(`[files] S3 denied reading ${prefix}/${key}: it is missing, or s3:GetObject is not allowed.`);
           return null;
         }
-        throw new Error(`S3 could not read a picture: ${reason(error)}`);
+        throw new Error(`S3 could not read a file: ${reason(error)}`);
       }
     },
   };

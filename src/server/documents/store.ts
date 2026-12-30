@@ -119,9 +119,9 @@ export class DocumentStore {
     return isId(id) ? this.versionsIn(this.db, id) : [];
   }
 
-  /** Keeps `snapshot` under a name, apart from the current text. Never removed automatically. */
-  async addVersion(id: string, name: string, snapshot: EditorSnapshot): Promise<boolean> {
-    return isId(id) && this.keep(this.db, id, snapshot, 'named', this.now(), { name });
+  /** Keeps `snapshot` under a name, apart from the current text. Never removed automatically. Returns its id. */
+  async addVersion(id: string, name: string, snapshot: EditorSnapshot): Promise<string | null> {
+    return isId(id) ? this.keep(this.db, id, snapshot, 'named', this.now(), { name }) : null;
   }
 
   readVersion(id: string, version: string): Promise<EditorSnapshot | null> {
@@ -184,7 +184,7 @@ export class DocumentStore {
     return rows[0].revision;
   }
 
-  /** Adds a version. False when there is no such document. */
+  /** Adds a version and returns its id. Null when there is no such document. */
   private async keep(
     source: Queryable,
     id: string,
@@ -192,14 +192,14 @@ export class DocumentStore {
     kind: VersionKind,
     at: Date,
     { name = null, tab = null }: { name?: string | null; tab?: string | null } = {},
-  ): Promise<boolean> {
-    const { rows } = await source.query(
+  ): Promise<string | null> {
+    const { rows } = await source.query<{ id: string }>(
       `insert into document_versions (id, document_id, kind, name, tab, snapshot, saved_at)
        select $3, id, $4, $5, $6, $7, $8 from documents where ${OWN_DOCUMENT} for update
        returning id`,
       [id, this.ownerId, randomUUID(), kind, name, tab, JSON.stringify(snapshot), at.toISOString()],
     );
-    return rows.length > 0;
+    return rows[0]?.id ?? null;
   }
 
   private async drop(transaction: Queryable, id: string, versions: readonly VersionSummary[]): Promise<void> {

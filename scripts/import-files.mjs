@@ -164,7 +164,7 @@ async function importPictures(storePicture, userId, folder) {
   return count;
 }
 
-/** The same places and settings as in src/server/pictures/. */
+/** The same places and settings as in src/server/files/. */
 function pictureStorage() {
   const Bucket = setting('S3_BUCKET');
   if (!Bucket) {

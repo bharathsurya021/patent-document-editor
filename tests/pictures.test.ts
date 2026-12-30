@@ -5,7 +5,7 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { s3Storage } from '@/server/pictures/s3Storage';
+import { s3Storage } from '@/server/files/s3Storage';
 
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0, 255, 13, 10]);
 const PNG_NAME = `${createHash('sha256').update(PNG).digest('hex')}.png`;
@@ -149,7 +149,7 @@ describe('pictures in S3', () => {
     failure = { status: 403, code: 'AccessDenied' };
     expect(await readPicture('ann', PNG_NAME)).toBeNull();
     expect(log).toHaveBeenCalledWith(expect.stringContaining('s3:GetObject'));
-    await expect(addPicture('ann', PNG, 'png')).rejects.toThrow('S3 could not store a picture: AccessDenied 403');
+    await expect(addPicture('ann', PNG, 'png')).rejects.toThrow('S3 could not store a file: AccessDenied 403');
   });
 
   it.each([
@@ -160,7 +160,7 @@ describe('pictures in S3', () => {
     const { readPicture } = await pictures(env);
     failure = { status, code };
     const error = await readPicture('ann', PNG_NAME).catch((cause: Error) => cause);
-    expect(error).toEqual(new Error(`S3 could not read a picture: ${code} ${status}`));
+    expect(error).toEqual(new Error(`S3 could not read a file: ${code} ${status}`));
     expect(Object.keys(error!)).toEqual([]);
   });
 
@@ -182,7 +182,7 @@ describe('pictures in S3', () => {
       },
       200,
     );
-    await expect(storage.get('images/ann/x.png')).rejects.toThrow('S3 could not read a picture');
+    await expect(storage.get('images/ann/x.png')).rejects.toThrow('S3 could not read a file');
   });
 
   it.each([
@@ -220,7 +220,7 @@ describe('pictures in S3', () => {
       AWS_SESSION_TOKEN: '',
       AWS_PROFILE: '',
     });
-    await expect(addPicture('ann', PNG, 'png')).rejects.toThrow('S3 could not store a picture: CredentialsProviderError');
+    await expect(addPicture('ann', PNG, 'png')).rejects.toThrow('S3 could not store a file: CredentialsProviderError');
     expect(requests).toEqual([]);
   });
 });

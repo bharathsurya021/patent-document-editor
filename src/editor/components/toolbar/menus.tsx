@@ -20,10 +20,17 @@ import {
 import type { NumberingAttrs } from '../../numbering/numbering';
 import type { EditorFeatures, InsertAction } from '../../types';
 import type { DialogRequest } from '../dialogs/Dialogs';
+import {
+  BLOCK_STYLE_SHORTCUTS,
+  CLEAR_FORMATTING_SHORTCUT,
+  clearFormatting,
+  setBlockStyle,
+  type BlockStyle,
+} from '../../extensions/blockStyle';
 import { PARAGRAPH_NUMBERING } from '../../extensions/bulkNumbering';
 import { insertAfterSelection } from '../../extensions/insertion';
 import type { MenuItem } from '../ui/Menu';
-import type { Alignment, BlockStyle, ToolbarState } from './toolbarState';
+import type { Alignment, ToolbarState } from './toolbarState';
 
 export interface MenuContext {
   editor: Editor;
@@ -55,28 +62,11 @@ export function blockStyleItems({ editor, features, state }: MenuContext): MenuI
   return styles.map((style) => ({
     id: style,
     label: BLOCK_STYLE_LABELS[style],
+    shortcut: BLOCK_STYLE_SHORTCUTS[style],
     checked: state.blockStyle === style,
     disabled: style === 'numbered' && (state.inTable || state.context === 'figure'),
-    onSelect: () => setBlockStyle(editor, style),
+    onSelect: () => void setBlockStyle(editor, style),
   }));
-}
-
-function setBlockStyle(editor: Editor, style: BlockStyle) {
-  const chain = editor.chain().focus();
-  // Styles replace each other, so any other style also ends a quote.
-  if (editor.isActive('blockquote')) chain.unsetBlockquote();
-  if (style === 'numbered') return chain.setNumberedParagraph().run();
-  chain.unsetNumberedParagraph();
-  switch (style) {
-    case 'paragraph':
-      return chain.setParagraph().run();
-    case 'quote':
-      return chain.setParagraph().setBlockquote().run();
-    case 'code':
-      return chain.setCodeBlock().run();
-    default:
-      return chain.setHeading({ level: Number(style.at(-1)) as 1 | 2 | 3 | 4 }).run();
-  }
 }
 
 const NUMBERING_PRESETS: ReadonlyArray<{ label: string } & Partial<NumberingAttrs>> = [
@@ -241,6 +231,9 @@ export function formatItems(context: MenuContext): MenuItem[] {
     { id: 'italic', label: 'Italic', shortcut: 'Mod+I', onSelect: act((c) => c.toggleItalic()) },
     { id: 'underline', label: 'Underline', shortcut: 'Mod+U', onSelect: act((c) => c.toggleUnderline()) },
     { id: 'strike', label: 'Strikethrough', shortcut: 'Mod+Shift+S', onSelect: act((c) => c.toggleStrike()) },
+    ...(features.code
+      ? [{ id: 'code', label: 'Inline code', shortcut: 'Mod+E', onSelect: act((c) => c.toggleCode()) }]
+      : []),
     { id: 'superscript', label: 'Superscript', shortcut: 'Mod+.', onSelect: act((c) => c.toggleSuperscript()) },
     { id: 'subscript', label: 'Subscript', shortcut: 'Mod+,', onSelect: act((c) => c.toggleSubscript()) },
   ];
@@ -285,17 +278,8 @@ export function formatItems(context: MenuContext): MenuItem[] {
       id: 'clear',
       label: 'Clear formatting',
       separatorBefore: true,
-      onSelect: act((c) =>
-        c
-          .unsetBold()
-          .unsetItalic()
-          .unsetUnderline()
-          .unsetStrike()
-          .unsetSuperscript()
-          .unsetSubscript()
-          .unsetCode()
-          .unsetTextAlign(),
-      ),
+      shortcut: CLEAR_FORMATTING_SHORTCUT,
+      onSelect: act(clearFormatting),
     },
   ];
   return items.filter((item) => item !== false);

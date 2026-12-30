@@ -1,10 +1,10 @@
 import { findParentNode, type Editor } from '@tiptap/core';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import type { EditorState } from '@tiptap/pm/state';
+import type { BlockStyle } from '../../extensions/blockStyle';
 import { isNumberedParagraphList, selectedBlocks } from '../../extensions/bulkNumbering';
 import { activeOrderedList, previousOrderedList } from '../../extensions/numberedList';
 
-export type BlockStyle = 'paragraph' | 'numbered' | 'heading1' | 'heading2' | 'heading3' | 'heading4' | 'quote' | 'code';
 export type Alignment = 'left' | 'center' | 'right' | 'justify';
 export type ContextKind = 'table' | 'figure';
 

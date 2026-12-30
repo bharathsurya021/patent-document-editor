@@ -40,12 +40,21 @@ export function MenuBar({
 }: MenuBarProps) {
   const state = useEditorState({ editor, selector: ({ editor: current }) => readToolbarState(current) });
   const context = { editor, features, state, onOpenDialog };
+  const helpItems: MenuItem[] = [
+    {
+      id: 'shortcuts',
+      label: 'Keyboard shortcuts',
+      shortcut: 'Mod+/',
+      onSelect: () => onOpenDialog({ type: 'shortcuts' }),
+    },
+  ];
   const menus = [
     { id: 'file', label: 'File', items: fileItems },
     { id: 'edit', label: 'Edit', items: editItems(context), disabled },
     { id: 'view', label: 'View', items: viewItems },
     { id: 'insert', label: 'Insert', items: insertItems(context, insertActions), disabled },
     { id: 'format', label: 'Format', items: formatItems(context), disabled },
+    { id: 'help', label: 'Help', items: helpItems },
   ].filter((menu: BarMenu) => menu.items.length > 0);
 
   const barRef = useRef<HTMLDivElement>(null);

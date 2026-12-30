@@ -9,6 +9,7 @@ import StarterKit from '@tiptap/starter-kit';
 import { SuggestionExtension, type EngineEvent } from '../suggestions/extension';
 import { isSafeLink } from '../urls';
 import { BlockIndent, Figure, PageBreak } from './blocks';
+import { BlockStyleKeys } from './blockStyle';
 import { NumberedList } from './numberedList';
 
 export interface ExtensionOptions {
@@ -42,6 +43,7 @@ export function createExtensions({ placeholder, onEditMath, onSuggestionEvent }:
     }),
     Superscript.extend(scripts),
     Subscript.extend(scripts),
+    BlockStyleKeys,
     NumberedList,
     BlockIndent,
     TextAlign.configure({ types: ['heading', 'paragraph'] }),

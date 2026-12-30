@@ -362,6 +362,43 @@
   flex: 1;
 }
 
+/* Keyboard shortcuts */
+.aie .aie-shortcuts {
+  width: min(760px, calc(100vw - 24px));
+}
+
+.aie .aie-shortcuts .aie-dialog__body {
+  columns: 300px 2;
+  column-gap: 40px;
+}
+
+.aie .aie-shortcuts section {
+  margin-bottom: 20px;
+  break-inside: avoid;
+}
+
+.aie .aie-shortcuts h3 {
+  margin: 0 0 4px;
+  color: inherit;
+  font: 600 13px/1.5 var(--aie-font-ui);
+}
+
+.aie .aie-shortcuts dl {
+  margin: 0;
+}
+
+.aie .aie-shortcuts dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 4px 0;
+}
+
+.aie .aie-shortcuts dd {
+  flex: none;
+  margin: 0;
+}
+
 /* -------------------------------------------------------------------------
  * Form controls
  * ---------------------------------------------------------------------- */

@@ -376,6 +376,12 @@ export function AiEditor(props: AiEditorProps) {
     if (event.key === 's' && onSave) {
       event.preventDefault();
       void save();
+    } else if (event.key === 'o' && features.importDocx && !readOnly) {
+      event.preventDefault();
+      fileInput.current?.click();
+    } else if (event.key === '/' && !readOnly) {
+      event.preventDefault();
+      setDialog({ type: 'shortcuts' });
     } else if (event.key === 'j' && aiEnabled) {
       event.preventDefault();
       showTab('chat');
@@ -395,7 +401,7 @@ export function AiEditor(props: AiEditorProps) {
   const fileItems: MenuItem[] = [
     ...(onSave ? [{ id: 'save', label: 'Save', shortcut: 'Mod+S', onSelect: () => void save() }] : []),
     ...(features.importDocx
-      ? [{ id: 'import', label: 'Import Word document…', onSelect: () => fileInput.current?.click() }]
+      ? [{ id: 'import', label: 'Import Word document…', shortcut: 'Mod+O', onSelect: () => fileInput.current?.click() }]
       : []),
     ...formats.map((format) => ({
       id: format,
@@ -543,6 +549,9 @@ export function AiEditor(props: AiEditorProps) {
           editor={editor}
           request={dialog}
           onClose={() => setDialog(null)}
+          features={features}
+          fileItems={fileItems}
+          viewItems={viewItems}
           onImageUpload={onImageUpload}
           onError={(message) => setNotice({ tone: 'error', title: message })}
         />

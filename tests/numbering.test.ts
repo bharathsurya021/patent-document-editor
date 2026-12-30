@@ -200,4 +200,32 @@ describe('numbering many paragraphs', () => {
     expect(numbered()).toEqual(['[0001] a', '[0002] b']);
     expect(headings()).toEqual(['FIELD', 'MORE']);
   });
+
+  it('offers the styles on the keyboard', () => {
+    create(h('ONE'), p('a'));
+    const press = (key: string, keyCode: number, more: KeyboardEventInit = { altKey: true }) =>
+      editor.view.dom.dispatchEvent(new KeyboardEvent('keydown', { key, keyCode, ctrlKey: true, bubbles: true, cancelable: true, ...more }));
+    caretIn('a');
+    press('7', 55);
+    expect(numbered()).toEqual(['[0001] a']);
+    press('2', 50);
+    expect(editor.state.doc.child(1).toJSON()).toMatchObject({ type: 'heading', attrs: { level: 2 } });
+    press('7', 55);
+    press('0', 48);
+    expect(editor.state.doc.child(1).type.name).toBe('paragraph');
+    press('B', 66, { shiftKey: true });
+    expect(editor.state.doc.child(1).type.name).toBe('blockquote');
+    editor.commands.selectAll();
+    editor.commands.toggleBold();
+    press('\\', 220, {});
+    expect(JSON.stringify(editor.getJSON())).not.toContain('bold');
+  });
+
+  it('leaves tables alone', () => {
+    create({ type: 'table', content: [{ type: 'tableRow', content: [{ type: 'tableCell', content: [h('cell')] }] }] });
+    caretIn('cell');
+    const before = editor.getJSON();
+    expect(editor.commands.setNumberedParagraph()).toBe(false);
+    expect(editor.getJSON()).toEqual(before);
+  });
 });

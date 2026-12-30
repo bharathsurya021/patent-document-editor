@@ -125,6 +125,8 @@ export const NumberedList = OrderedList.extend({
         ({ state, chain }) => {
           const blocks = selectedBlocks(state.doc, state.selection);
           if (blocks.length > 0 && blocks.every(({ node }) => isNumberedParagraphList(node))) return true;
+          // Cells and captions hold no lists of their own in this sequence.
+          if (blocks.length === 1 && ['table', 'figure'].includes(blocks[0].node.type.name)) return false;
           const chained = chain();
           // Like any style, it replaces what a single block was before.
           if (blocks.length === 1 && blocks[0].node.type.name !== 'paragraph') chained.clearNodes();

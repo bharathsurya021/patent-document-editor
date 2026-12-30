@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'AI Editor demo',
+  title: 'Documents',
   description: 'Embeddable rich-text editor with reviewable AI edits',
 };
 

@@ -1,7 +1,8 @@
 import { Extension, Node, mergeAttributes, type CommandProps } from '@tiptap/core';
 import { NodeSelection, Plugin } from '@tiptap/pm/state';
-import type { NodeType } from '@tiptap/pm/model';
+import type { Node as ProseMirrorNode, NodeType } from '@tiptap/pm/model';
 import { Selection, type Transaction } from '@tiptap/pm/state';
+import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import { isSafeImageSrc } from '../urls';
 import { insertAfterSelection } from './insertion';
 
@@ -29,6 +30,18 @@ function clampWidth(value: unknown): number {
   return Number.isFinite(width) && width > 0
     ? Math.min(100, Math.max(MIN_WIDTH, Math.round(width)))
     : DEFAULT_WIDTH;
+}
+
+/** The hint in an empty caption hangs on this class. A class from `renderHTML` would stay when the text changes. */
+function markEmptyCaptions(doc: ProseMirrorNode): DecorationSet {
+  const marks: Decoration[] = [];
+  doc.descendants((node, pos) => {
+    if (node.type.name === 'figure' && !node.childCount) {
+      marks.push(Decoration.node(pos, pos + node.nodeSize, { class: 'has-empty-caption' }));
+    }
+    return !node.isTextblock;
+  });
+  return DecorationSet.create(doc, marks);
 }
 
 /** An image with an editable caption. */
@@ -80,7 +93,7 @@ export const Figure = Node.create({
       'figure',
       mergeAttributes(HTMLAttributes, { 'data-width': String(width) }),
       ['img', { src, alt, style: `width: ${width}%`, contenteditable: 'false', draggable: 'false' }],
-      ['figcaption', { class: node.childCount ? '' : 'is-empty' }, 0],
+      ['figcaption', 0],
     ];
   },
 
@@ -111,6 +124,7 @@ export const Figure = Node.create({
     return [
       new Plugin({
         props: {
+          decorations: ({ doc }) => markEmptyCaptions(doc),
           handleClickOn: (view, _pos, node, nodePos, event) => {
             if (node.type.name !== this.name || !(event.target instanceof HTMLImageElement)) return false;
             view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, nodePos)));

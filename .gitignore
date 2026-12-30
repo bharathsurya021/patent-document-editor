@@ -6,5 +6,7 @@ dist/
 !.env.example
 *.tsbuildinfo
 next-env.d.ts
+# Documents written in the app. Never commit these.
+/data/
 # Written by scripts/build-fonts.mjs
 src/editor/export/pdf/font-data/

@@ -25,7 +25,9 @@ export interface AiErrorReport extends ProviderErrorDetails {
 export interface AiRouteOptions {
   /**
    * Decides whether the caller may use AI, for GET and POST. Return false for a
-   * 401. This is also the place for per-user rate limits and budgets.
+   * 401. This is also the place for per-user rate limits and budgets: throw a
+   * `RequestError` to answer with your own status, code and message, e.g.
+   * `new RequestError(429, 'rate_limited', 'You can continue tomorrow.')`.
    */
   authorize: (request: Request) => boolean | Promise<boolean>;
   limits?: Partial<AiRouteLimits>;

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createHttpAiAdapter } from '@/editor/ai';
 import type { AiRequest } from '@/editor/types';
-import { createAiRouteHandlers, type AiProvider, type AiRouteOptions } from '@/server/ai';
+import { createAiRouteHandlers, RequestError, type AiProvider, type AiRouteOptions } from '@/server/ai';
 
 const request: AiRequest = {
   mode: 'ask',
@@ -30,7 +30,10 @@ const provider = (overrides: Partial<AiProvider>): AiProvider => ({
 const lines = async (response: Response) =>
   (await response.text()).split('\n').filter(Boolean).map((line) => JSON.parse(line));
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+});
 
 describe('GET', () => {
   const get = async (options: Partial<AiRouteOptions>) =>
@@ -62,6 +65,15 @@ describe('POST', () => {
     expect(response.status).toBe(500);
     expect(await response.text()).not.toContain('db secret');
     expect(JSON.stringify(onError.mock.calls)).not.toContain('db secret');
+  });
+
+  it('answers with the reason that authorize gives', async () => {
+    const onError = vi.fn();
+    const authorize = () => { throw new RequestError(429, 'rate_limited', 'Come back tomorrow.'); };
+    const response = await handlers({ authorize, onError }).POST(post());
+    expect(response.status).toBe(429);
+    expect(await response.json()).toEqual({ type: 'error', code: 'rate_limited', message: 'Come back tomorrow.' });
+    expect(onError).not.toHaveBeenCalled();
   });
 
   it.each([

@@ -56,6 +56,8 @@ export interface AiEditorHandle {
   getSnapshot(): EditorSnapshot | null;
   /** Resolves to true once the host has confirmed the save. */
   save(): Promise<boolean>;
+  /** True from the first change until the host has confirmed a save that includes it. */
+  hasUnsavedChanges(): boolean;
   acceptSuggestions(ids: string[] | 'all'): boolean;
   rejectSuggestions(ids: string[] | 'all'): boolean;
   /** Builds an export of the accepted document without downloading it. */
@@ -81,6 +83,8 @@ export interface AiEditorProps {
   onSave?: (snapshot: EditorSnapshot) => Promise<void>;
   /** Saves this many ms after the last change. Omit for manual saving. */
   autosaveDelay?: number;
+  /** Keeps the current text as a named version. Reject to show why it failed. Omit to hide the command. */
+  onSaveVersion?: (name: string, snapshot: EditorSnapshot) => Promise<void>;
   /** Overrides the save state derived from `onSave`. */
   saveStatus?: SaveStatus;
   /** Stores an image and returns its URL. Without it, only image URLs work. */
@@ -123,6 +127,7 @@ export function AiEditor(props: AiEditorProps) {
     placeholder,
     onSave,
     autosaveDelay,
+    onSaveVersion,
     onImageUpload,
     insertActions = NO_ACTIONS,
     ai,
@@ -156,7 +161,7 @@ export function AiEditor(props: AiEditorProps) {
     return { doc: current.getJSON(), suggestions: getSuggestions(current.state) };
   }, []);
   const saving = useSaving({ getSnapshot, onSave, autosaveDelay });
-  const { markChanged, save } = saving;
+  const { markChanged, save, hasUnsavedChanges } = saving;
 
   // Tiptap keeps the callbacks it was created with, so they read from here.
   const latest = useRef({ props, readOnly, features });
@@ -368,12 +373,20 @@ export function AiEditor(props: AiEditorProps) {
       },
       getSnapshot,
       save,
+      hasUnsavedChanges,
       acceptSuggestions: (ids) => editorRef.current?.commands.acceptSuggestions(ids) ?? false,
       rejectSuggestions: (ids) => editorRef.current?.commands.rejectSuggestions(ids) ?? false,
       exportDocument: buildExport,
     }),
-    [buildExport, getSnapshot, save],
+    [buildExport, getSnapshot, hasUnsavedChanges, save],
   );
+
+  const saveVersion = async (name: string) => {
+    const snapshot = getSnapshot();
+    if (!snapshot || !onSaveVersion) return;
+    await onSaveVersion(name, snapshot);
+    setNotice({ tone: 'info', title: `Saved version “${name}”` });
+  };
 
   const showTab = (next: PanelTab) => {
     setTab(next);
@@ -408,6 +421,9 @@ export function AiEditor(props: AiEditorProps) {
   /* eslint-disable react-hooks/refs -- menu items only touch refs when chosen */
   const fileItems: MenuItem[] = [
     ...(onSave ? [{ id: 'save', label: 'Save', shortcut: 'Mod+S', onSelect: () => void save() }] : []),
+    ...(onSaveVersion
+      ? [{ id: 'version', label: 'Save version…', onSelect: () => setDialog({ type: 'saveVersion' }) }]
+      : []),
     ...(onTitleChange ? [{ id: 'rename', label: 'Rename', onSelect: () => titleInput.current?.select() }] : []),
     ...(features.importDocx
       ? [{ id: 'import', label: 'Import Word document…', shortcut: 'Mod+O', onSelect: () => fileInput.current?.click() }]
@@ -564,6 +580,7 @@ export function AiEditor(props: AiEditorProps) {
           fileItems={fileItems}
           viewItems={viewItems}
           onImageUpload={onImageUpload}
+          onSaveVersion={saveVersion}
           onError={(message) => setNotice({ tone: 'error', title: message })}
         />
       )}

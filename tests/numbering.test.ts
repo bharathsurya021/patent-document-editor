@@ -135,3 +135,69 @@ describe('editing', () => {
     expect(labels()).toEqual(['[0003]', '[0004]']);
   });
 });
+
+describe('numbering many paragraphs', () => {
+  const p = (text: string): JSONContent => ({ type: 'paragraph', ...(text && { content: [{ type: 'text', text }] }) });
+  const h = (text: string): JSONContent => ({ type: 'heading', attrs: { level: 1 }, content: [{ type: 'text', text }] });
+  const numbered = () =>
+    [...editor.view.dom.querySelectorAll('ol li')].map((el) => `${el.getAttribute('data-label')} ${el.textContent}`);
+  const headings = () => [...editor.view.dom.querySelectorAll('h1')].map((el) => el.textContent);
+
+  const caretIn = (text: string) =>
+    editor.state.doc.descendants((node, pos) => {
+      if (node.isTextblock && node.textContent === text) editor.commands.setTextSelection(pos + 1);
+    });
+
+  it('applies the style to a selection, skipping headings, blanks and equation lines', () => {
+    create(h('FIELD'), p('[0001] a'), h('MORE'), p('b'), p(''), p('y = f(x)     Equation (1)'), p('c uses Equation (1).'));
+    const before = editor.getJSON();
+    editor.commands.selectAll();
+    editor.commands.setNumberedParagraph();
+    expect(numbered()).toEqual(['[0001] a', '[0002] b', '[0003] c uses Equation (1).']);
+    expect(headings()).toEqual(['FIELD', 'MORE']);
+    editor.commands.undo();
+    expect(editor.getJSON()).toEqual(before);
+  });
+
+  it('carries the sequence on, in either direction, whatever lies between', () => {
+    create(h('ONE'), p('a'), h('TWO'), p('b'), ol({ numStyle: 'decimal' }, li('step')), h('THREE'), p(''));
+    caretIn('b');
+    editor.commands.setNumberedParagraph();
+    caretIn('');
+    editor.commands.setNumberedParagraph();
+    expect(numbered()).toEqual(['[0001] b', '1. step', '[0002] ']);
+    caretIn('a');
+    editor.commands.setNumberedParagraph();
+    expect(numbered()).toEqual(['[0001] a', '[0002] b', '1. step', '[0003] ']);
+  });
+
+  it('replaces headings and other lists when a single block is styled', () => {
+    create(h('was heading'), ol({ numStyle: 'decimal' }, li('x'), li('y'), li('z')));
+    caretIn('was heading');
+    editor.commands.setNumberedParagraph();
+    caretIn('y');
+    editor.commands.setNumberedParagraph();
+    expect(numbered()).toEqual(['[0001] was heading', '1. x', '[0002] y', '2. z']);
+  });
+
+  it('returns to normal text and renumbers the rest', () => {
+    create(ol(bracket, li('a'), li('b'), li('c')), h('MORE'), ol({ ...bracket, continued: true }, li('d')), ol({ numStyle: 'decimal' }, li('claim')));
+    caretIn('b');
+    editor.commands.unsetNumberedParagraph();
+    expect(numbered()).toEqual(['[0001] a', '[0002] c', '[0003] d', '1. claim']);
+    expect(editor.state.doc.child(1).toJSON()).toMatchObject({ type: 'paragraph', content: [{ text: 'b' }] });
+    editor.commands.selectAll();
+    editor.commands.unsetNumberedParagraph();
+    expect(numbered()).toEqual(['1. claim']);
+    expect(headings()).toEqual(['MORE']);
+  });
+
+  it.each(['all', 'text'])('keeps headings when a preset is applied to a selection (%s)', (kind) => {
+    create(h('FIELD'), p('a'), h('MORE'), p('b'));
+    if (kind === 'all') editor.commands.selectAll();
+    else editor.commands.setTextSelection({ from: 2, to: editor.state.doc.content.size - 1 });
+    editor.commands.setNumbering(bracket as object);
+    expect(numbered()).toEqual(['[0001] a', '[0002] b']);
+    expect(headings()).toEqual(['FIELD', 'MORE']);
+  });
+});

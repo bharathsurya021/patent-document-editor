@@ -20,6 +20,7 @@ import {
 import type { NumberingAttrs } from '../../numbering/numbering';
 import type { EditorFeatures, InsertAction } from '../../types';
 import type { DialogRequest } from '../dialogs/Dialogs';
+import { PARAGRAPH_NUMBERING } from '../../extensions/bulkNumbering';
 import { insertAfterSelection } from '../../extensions/insertion';
 import type { MenuItem } from '../ui/Menu';
 import type { Alignment, BlockStyle, ToolbarState } from './toolbarState';
@@ -33,6 +34,7 @@ export interface MenuContext {
 
 export const BLOCK_STYLE_LABELS: Record<BlockStyle, string> = {
   paragraph: 'Normal text',
+  numbered: 'Numbered paragraph',
   heading1: 'Heading 1',
   heading2: 'Heading 2',
   heading3: 'Heading 3',
@@ -44,6 +46,7 @@ export const BLOCK_STYLE_LABELS: Record<BlockStyle, string> = {
 export function blockStyleItems({ editor, features, state }: MenuContext): MenuItem[] {
   const styles: BlockStyle[] = [
     'paragraph',
+    ...(features.lists ? (['numbered'] as const) : []),
     ...(features.headings ? (['heading1', 'heading2', 'heading3', 'heading4'] as const) : []),
     ...(features.quotes ? (['quote'] as const) : []),
     ...(features.code ? (['code'] as const) : []),
@@ -53,9 +56,8 @@ export function blockStyleItems({ editor, features, state }: MenuContext): MenuI
     id: style,
     label: BLOCK_STYLE_LABELS[style],
     checked: state.blockStyle === style,
-    onSelect: () => {
-      if (style !== state.blockStyle) setBlockStyle(editor, style);
-    },
+    disabled: style === 'numbered' && (state.inTable || state.context === 'figure'),
+    onSelect: () => setBlockStyle(editor, style),
   }));
 }
 
@@ -63,6 +65,8 @@ function setBlockStyle(editor: Editor, style: BlockStyle) {
   const chain = editor.chain().focus();
   // Styles replace each other, so any other style also ends a quote.
   if (editor.isActive('blockquote')) chain.unsetBlockquote();
+  if (style === 'numbered') return chain.setNumberedParagraph().run();
+  chain.unsetNumberedParagraph();
   switch (style) {
     case 'paragraph':
       return chain.setParagraph().run();
@@ -80,7 +84,6 @@ const NUMBERING_PRESETS: ReadonlyArray<{ label: string } & Partial<NumberingAttr
   { label: '1) 2) 3)', numStyle: 'decimal', prefix: '', suffix: ')', pad: 0 },
   { label: '(a) (b) (c)', numStyle: 'lower-alpha', prefix: '(', suffix: ')', pad: 0 },
   { label: 'i. ii. iii.', numStyle: 'lower-roman', prefix: '', suffix: '.', pad: 0 },
-  { label: '[0001] [0002]', numStyle: 'decimal', prefix: '[', suffix: ']', pad: 4 },
 ];
 
 export function numberingItems({ editor, state, onOpenDialog }: MenuContext): MenuItem[] {
@@ -90,6 +93,15 @@ export function numberingItems({ editor, state, onOpenDialog }: MenuContext): Me
       label,
       onSelect: () => void editor.chain().focus().setNumbering(attrs).run(),
     })),
+    {
+      id: 'paragraphs',
+      label: '[0001] [0002]',
+      onSelect: () => {
+        const chain = editor.chain().focus();
+        // In a list this formats the list, as the other presets do.
+        void (state.list ? chain.setNumbering(PARAGRAPH_NUMBERING) : chain.setNumberedParagraph()).run();
+      },
+    },
     {
       id: 'continue',
       label: 'Continue previous list',

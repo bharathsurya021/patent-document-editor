@@ -1,9 +1,10 @@
 import { findParentNode, type Editor } from '@tiptap/core';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import type { EditorState } from '@tiptap/pm/state';
+import { isNumberedParagraphList, selectedBlocks } from '../../extensions/bulkNumbering';
 import { activeOrderedList, previousOrderedList } from '../../extensions/numberedList';
 
-export type BlockStyle = 'paragraph' | 'heading1' | 'heading2' | 'heading3' | 'heading4' | 'quote' | 'code';
+export type BlockStyle = 'paragraph' | 'numbered' | 'heading1' | 'heading2' | 'heading3' | 'heading4' | 'quote' | 'code';
 export type Alignment = 'left' | 'center' | 'right' | 'justify';
 export type ContextKind = 'table' | 'figure';
 
@@ -46,7 +47,9 @@ function blockStyle(editor: Editor): BlockStyle {
   for (const level of [1, 2, 3, 4] as const) {
     if (editor.isActive('heading', { level })) return `heading${level}`;
   }
-  return editor.isActive('blockquote') ? 'quote' : 'paragraph';
+  if (editor.isActive('blockquote')) return 'quote';
+  const blocks = selectedBlocks(editor.state.doc, editor.state.selection);
+  return blocks.length > 0 && blocks.every(({ node }) => isNumberedParagraphList(node)) ? 'numbered' : 'paragraph';
 }
 
 function innermostList(state: EditorState): 'bulletList' | 'orderedList' | null {

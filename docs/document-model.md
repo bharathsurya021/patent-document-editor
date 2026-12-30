@@ -44,6 +44,11 @@ A list with `continued: true` picks up from an earlier ordered list at the same 
 last one with the same format, or else the last one of any format. Without one, it starts at `start`.
 Page breaks and headings never affect numbering.
 
+The "Numbered paragraph" style (`setNumberedParagraph`) is an ordinary top-level `orderedList` in the
+`[0001]` format. Applying it continues the sequence already in the document. Across several selected
+blocks it leaves out headings, empty paragraphs, tables, other lists and lines ending in an equation
+number such as `Equation (1)`. Numbers typed as `[0001]` are replaced.
+
 ## Suggestions
 
 Pending AI suggestions are **not** part of the document JSON. They travel beside it in

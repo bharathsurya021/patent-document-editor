@@ -12,12 +12,30 @@ import {
   type ResolvedList,
   type TreeReader,
 } from '../numbering/numbering';
+import {
+  applyParagraphNumbers,
+  isNumberedParagraphList,
+  numberBlocks,
+  removeParagraphNumbers,
+  selectedBlocks,
+} from './bulkNumbering';
 
 declare module '@tiptap/core' {
   interface Commands<ReturnType> {
     numberedList: {
-      /** Formats the ordered list at the cursor, creating one if needed. */
+      /**
+       * Formats the ordered list at the cursor, creating one if needed. A selection
+       * of several blocks becomes one sequence that skips headings and tables.
+       */
       setNumbering: (attrs: Partial<NumberingAttrs>) => ReturnType;
+      /**
+       * Applies the "Numbered paragraph" style ([0001], [0002]...). Its sequence
+       * carries on across headings. Among several selected blocks, headings and
+       * equation lines are left out.
+       */
+      setNumberedParagraph: () => ReturnType;
+      /** Removes that style from the selected paragraphs. */
+      unsetNumberedParagraph: () => ReturnType;
       /** Restarts numbering at the current item, splitting the list there. */
       restartNumbering: (start?: number) => ReturnType;
       /** Makes the current list continue the previous one. */
@@ -76,7 +94,11 @@ export const NumberedList = OrderedList.extend({
       ...this.parent?.(),
       setNumbering:
         (attrs) =>
-        ({ editor, state, chain, can }) => {
+        ({ editor, state, chain, can, tr, dispatch }) => {
+          const blocks = selectedBlocks(state.doc, state.selection);
+          if (blocks.length > 1 && blocks[0].node.isTextblock) {
+            return !dispatch || numberBlocks(tr, blocks, normalizeNumbering(attrs)).length > 0;
+          }
           const wrap = chain();
           if (!activeOrderedList(state)) {
             if (editor.isActive('bulletList')) {
@@ -96,6 +118,24 @@ export const NumberedList = OrderedList.extend({
               return true;
             })
             .run();
+        },
+
+      setNumberedParagraph:
+        () =>
+        ({ state, chain }) => {
+          const blocks = selectedBlocks(state.doc, state.selection);
+          if (blocks.length > 0 && blocks.every(({ node }) => isNumberedParagraphList(node))) return true;
+          const chained = chain();
+          // Like any style, it replaces what a single block was before.
+          if (blocks.length === 1 && blocks[0].node.type.name !== 'paragraph') chained.clearNodes();
+          return chained.command(({ tr, dispatch }) => !dispatch || applyParagraphNumbers(tr)).run();
+        },
+
+      unsetNumberedParagraph:
+        () =>
+        ({ tr, dispatch }) => {
+          if (dispatch) removeParagraphNumbers(tr);
+          return true;
         },
 
       restartNumbering:

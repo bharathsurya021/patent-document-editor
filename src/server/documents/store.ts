@@ -19,11 +19,10 @@ const IMAGE_NAME = /^[0-9a-f]{64}\.(png|jpg|gif|webp|bmp|avif|svg)$/;
 export const isId = (value: unknown): value is string => typeof value === 'string' && UUID.test(value);
 
 export class DocumentStore {
-  private readonly queues = new Map<string, Promise<unknown>>();
-
   constructor(
     private readonly root: string,
     private readonly now: () => Date = () => new Date(),
+    private readonly queues = new Map<string, Promise<unknown>>(),
   ) {}
 
   /** Newest first. `unreadable` counts damaged files, which stay where they are. */
@@ -217,8 +216,12 @@ async function names(folder: string): Promise<string[]> {
   }
 }
 
-/** One store per process: its queues only work if every route shares them. */
-const shared = globalThis as { documentStore?: DocumentStore };
+/**
+ * Every route must share the queues. Only they are global: a global store would
+ * keep running its old code after an update in development.
+ */
+const shared = globalThis as { documentQueues?: Map<string, Promise<unknown>> };
 export function documentStore(): DocumentStore {
-  return (shared.documentStore ??= new DocumentStore(resolve(/* turbopackIgnore: true */ process.env.DOCUMENTS_DIR?.trim() || 'data')));
+  const root = resolve(/* turbopackIgnore: true */ process.env.DOCUMENTS_DIR?.trim() || 'data');
+  return new DocumentStore(root, undefined, (shared.documentQueues ??= new Map()));
 }

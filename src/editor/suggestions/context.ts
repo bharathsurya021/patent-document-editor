@@ -2,8 +2,8 @@
 import { Fragment, type Node as PMNode, type ResolvedPos } from '@tiptap/pm/model';
 import type { EditorState } from '@tiptap/pm/state';
 import type { AiContextBlock, AiContextScope, AiEdit, JSONContent, Suggestion } from '../types';
-import { applyHunks, diffInline } from './diff';
 import { parseInline, serializeInline } from './inlineMarkdown';
+import { followFont, rewriteKeepingFonts } from './keepFonts';
 
 /** Where a context block lives. Mapped through edits made while AI is working. */
 export interface Anchor {
@@ -123,9 +123,8 @@ function replacement(anchor: Anchor, $from: ResolvedPos, text: string): Draft[] 
   const trail = canSplit ? '' : (/\s+$/.exec(anchor.original.textBetween(0, anchor.original.size))?.[0] ?? '');
 
   const drafts: Draft[] = [];
-  const parsed = parseInline(lead + own + trail, schema);
-  const hunks = diffInline(anchor.original, parsed);
-  if (hunks.length) drafts.push(inlineDraft(anchor, applyHunks(anchor.original, hunks)));
+  const next = rewriteKeepingFonts(anchor.original, parseInline(lead + own + trail, schema));
+  if (!next.eq(anchor.original)) drafts.push(inlineDraft(anchor, next));
   if (canSplit) {
     for (const extra of paragraphs.slice(1)) drafts.push(...insertion($from, 'paragraph', extra, false));
   }
@@ -145,7 +144,11 @@ function insertion($from: ResolvedPos, blockType: string, text: string, asSiblin
     .filter(Boolean)
     .map((part) => {
       const heading = /^(#{1,4})\s+/.exec(part);
-      if (blockType !== 'heading' && !heading) return schema.nodes.paragraph.create(null, parseInline(part, schema));
+      if (blockType !== 'heading' && !heading) {
+        const content = parseInline(part, schema);
+        const isSameKind = $from.parent.type.name === 'paragraph';
+        return schema.nodes.paragraph.create(null, isSameKind ? followFont(content, $from.parent) : content);
+      }
       const inherited = $from.parent.type.name === 'heading' ? $from.parent.attrs.level : 2;
       return schema.nodes.heading.create(
         { level: heading ? heading[1].length : inherited },

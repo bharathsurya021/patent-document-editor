@@ -99,6 +99,7 @@ A complete working host is in [`src/app/DemoHost.tsx`](src/app/DemoHost.tsx).
 | Prop | Purpose |
 |---|---|
 | `initialContent`, `initialSuggestions` | Stored document and its pending suggestions. Read on mount |
+| `title`, `onTitleChange(title)` | Document name, also used for exported files. Without the callback it cannot be edited. Importing a Word file reports its file name |
 | `onChange(snapshot)` | Called about 250 ms after edits and review actions |
 | `onSave(snapshot)`, `autosaveDelay` | Persistence. "Saved" appears only after the promise resolves |
 | `saveStatus` | Overrides the displayed save state |
@@ -140,8 +141,9 @@ still open.
 ## Limitations
 
 - Change tracking covers AI suggestions, not manual edits.
-- There is no font family, font size or text colour control, no header or footer editing, and no
-  live pagination: the canvas is one continuous page.
+- There is no text colour control, no header or footer editing, and no live pagination: the canvas
+  is one continuous page.
+- The canvas shows a font only if the reader's computer has it, and otherwise a similar one.
 - AI edits text blocks. It can read block formulas and images' captions but cannot change formulas,
   images or table structure. New AI blocks are paragraphs, headings or list items.
 - "Continue previous list" follows the last list with the same format at the same nesting depth.

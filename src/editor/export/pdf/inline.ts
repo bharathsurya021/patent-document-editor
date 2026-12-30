@@ -10,6 +10,8 @@ export interface InlineContext {
   fonts: Fonts;
   overlays: Overlays;
   warnings: Warnings;
+  /** The font text has unless a mark says otherwise. */
+  family: string;
   /** Text size in pt. */
   size: number;
   color: string;
@@ -33,7 +35,7 @@ export function inlineText(nodes: readonly Node[], context: InlineContext): obje
       case 'hardBreak':
         return [{ text: '\n' }];
       case 'inlineMath':
-        return [formula(node, context)];
+        return [formula(node, { ...context, size: marksOf(node).size ?? context.size })];
       default:
         warnings.add(`Unsupported content "${node.type ?? 'unknown'}" was exported as plain text.`);
         return children(node).length
@@ -50,7 +52,13 @@ function warnUnsafeLink(following: readonly Node[], href: unknown, warnings: War
 }
 
 function styled(text: string, marks: Marks, link: string | null, context: InlineContext): object[] {
-  const { fonts, overlays, size, maxWidth } = context;
+  const { fonts, overlays, maxWidth } = context;
+  const size = marks.size ?? context.size;
+  const typeface = {
+    family: marks.family ?? context.family,
+    bold: marks.bold || context.bold,
+    italics: marks.italic,
+  };
   const color = link ? COLORS.link : context.color;
   const decoration = [
     ...(marks.underline || link ? ['underline'] : []),
@@ -58,8 +66,8 @@ function styled(text: string, marks: Marks, link: string | null, context: Inline
   ];
   const script = scriptOf(marks);
   const style = {
-    bold: marks.bold || context.bold,
-    italics: marks.italic,
+    bold: typeface.bold,
+    italics: typeface.italics,
     color,
     ...(decoration.length && { decoration }),
     ...(link && { link }),
@@ -67,7 +75,7 @@ function styled(text: string, marks: Marks, link: string | null, context: Inline
     ...(marks.superscript && { sup: true }),
     ...(marks.subscript && { sub: true }),
   };
-  return fonts.split(text, marks.code).map((piece) =>
+  return fonts.split(text, marks.code ? 'code' : typeface).map((piece) =>
     'symbol' in piece
       ? overlays.spacer(piece.symbol, size * script.scale, maxWidth, color, size * script.raise)
       : { ...style, text: piece.text, font: piece.font, fontSize: piece.font === CODE_FONT ? size * 0.95 : size },
@@ -104,7 +112,7 @@ type SourceContext = Pick<InlineContext, 'fonts' | 'overlays' | 'color' | 'maxWi
 /** Monospace text without marks, for code blocks and LaTeX source. */
 export function sourceText(text: string, size: number, context: SourceContext): object[] {
   const { fonts, overlays, color, maxWidth } = context;
-  return fonts.split(text, true).map((piece) =>
+  return fonts.split(text, 'code').map((piece) =>
     'symbol' in piece
       ? overlays.spacer(piece.symbol, size, maxWidth, color)
       : { text: piece.text, font: piece.font, fontSize: size, color },

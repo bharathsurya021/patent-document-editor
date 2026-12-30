@@ -6,3 +6,5 @@ dist/
 !.env.example
 *.tsbuildinfo
 next-env.d.ts
+# Written by scripts/build-fonts.mjs
+src/editor/export/pdf/font-data/

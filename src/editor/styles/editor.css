@@ -35,7 +35,7 @@
   --aie-warn-bg: #fff1d6;
 
   --aie-font-ui: 'Google Sans', Roboto, 'Segoe UI', system-ui, sans-serif;
-  --aie-font-doc: Arial, Helvetica, sans-serif;
+  --aie-font-doc: 'Times New Roman', Tinos, Times, serif;
   --aie-font-mono: 'Roboto Mono', Consolas, Menlo, ui-monospace, monospace;
 
   --aie-radius: 4px;
@@ -792,12 +792,52 @@
 
 .aie .aie-toolbar .aie-toolbar__style {
   justify-content: space-between;
-  width: 176px;
+  width: 170px;
 }
 
 .aie .aie-toolbar .aie-toolbar__style span {
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.aie .aie-toolbar .aie-toolbar__font {
+  justify-content: space-between;
+  width: 168px;
+}
+
+.aie .aie-toolbar .aie-toolbar__font span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.aie .aie-toolbar__size {
+  display: flex;
+  align-items: center;
+}
+
+.aie .aie-toolbar__size input {
+  box-sizing: border-box;
+  width: 40px;
+  height: var(--aie-control);
+  margin: 0;
+  padding: 0 4px;
+  border: 1px solid var(--aie-border);
+  border-radius: var(--aie-radius);
+  background: var(--aie-surface);
+  color: inherit;
+  font: 400 14px/1 var(--aie-font-ui);
+  text-align: center;
+}
+
+.aie .aie-toolbar__size .aie-menu-btn {
+  padding-inline: 2px;
+}
+
+.aie .aie-font-preview {
+  margin: 0;
+  overflow: hidden;
+  line-height: 1.3;
+  white-space: nowrap;
 }
 
 .aie .aie-toolbar__numbering {
@@ -854,7 +894,7 @@
   outline: none;
   color: var(--aie-text);
   font-family: var(--aie-font-doc);
-  font-size: 14.667px;
+  font-size: 12pt;
   font-variant-ligatures: none;
   font-feature-settings: 'liga' 0;
   line-height: 1.38;
@@ -883,33 +923,33 @@
 .aie .ProseMirror :is(h1, h2, h3, h4) {
   color: inherit;
   font-family: inherit;
-  font-weight: 400;
+  font-weight: 700;
   line-height: 1.25;
   letter-spacing: normal;
   break-after: avoid;
 }
 
-/* 20, 16, 14 and 12pt over 11pt text. */
+/* Sizes come from the document's own, see fontStyle.ts. */
 .aie .ProseMirror h1 {
   margin: 1em 0 0.3em;
-  font-size: 1.818em;
+  font-size: var(--aie-h1, 20pt);
 }
 
 .aie .ProseMirror h2 {
   margin: 1.1em 0 0.3em;
-  font-size: 1.455em;
+  font-size: var(--aie-h2, 16pt);
 }
 
 .aie .ProseMirror h3 {
   margin: 1.1em 0 0.3em;
   color: #434343;
-  font-size: 1.273em;
+  font-size: var(--aie-h3, 14pt);
 }
 
 .aie .ProseMirror h4 {
   margin: 1.2em 0 0.3em;
   color: #5f6368;
-  font-size: 1.091em;
+  font-size: var(--aie-h4, 13pt);
 }
 
 .aie .ProseMirror a {
@@ -943,12 +983,11 @@
 }
 
 /*
- * `--label-width` is set on each list to its longest label, in ch. Labels hang
+ * `--aie-label-space` is set on each list to fit its longest label. Labels hang
  * in that space, so [0001] paragraphs line up whatever the number.
  */
 .aie .ProseMirror ol {
-  --aie-label-space: max(1.6em, calc(var(--label-width, 2ch) + 0.75em));
-  padding-left: var(--aie-label-space);
+  padding-left: var(--aie-label-space, 1.6em);
   list-style: none;
 }
 
@@ -969,7 +1008,10 @@
   content: attr(data-label);
   position: absolute;
   top: 0;
-  left: calc(-1 * var(--aie-label-space));
+  left: calc(-1 * var(--aie-label-space, 1.6em));
+  margin-top: calc(1.03 * var(--label-drop, 0pt));
+  font-family: var(--label-font, inherit);
+  font-size: var(--label-size, inherit);
   font-variant-numeric: tabular-nums lining-nums;
   text-align: left;
   white-space: pre;
@@ -1114,7 +1156,7 @@
 .aie .ProseMirror figcaption {
   margin-top: 0.6em;
   color: var(--aie-muted);
-  font-size: 0.91em;
+  font-size: var(--aie-caption, 10pt);
   text-align: center;
 }
 

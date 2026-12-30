@@ -6,6 +6,7 @@ import type { EditorSnapshot, ImageUploadResult } from '@/editor';
  * the snapshot to its own API.
  */
 const KEY = 'ai-editor-demo';
+const TITLE_KEY = 'ai-editor-demo-title';
 
 export function loadDemoDocument(): EditorSnapshot | null {
   try {
@@ -26,6 +27,23 @@ export async function saveDemoDocument(snapshot: EditorSnapshot): Promise<void> 
 
 export function clearDemoDocument(): void {
   localStorage.removeItem(KEY);
+  localStorage.removeItem(TITLE_KEY);
+}
+
+export function loadDemoTitle(): string | null {
+  try {
+    return localStorage.getItem(TITLE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function saveDemoTitle(title: string): void {
+  try {
+    localStorage.setItem(TITLE_KEY, title);
+  } catch {
+    // The name still applies until the page is closed.
+  }
 }
 
 /** Embeds the image in the document. A real host uploads it and returns a URL. */

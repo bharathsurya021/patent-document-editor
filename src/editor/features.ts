@@ -5,6 +5,7 @@ export const DEFAULT_FEATURES: EditorFeatures = {
   lists: true,
   customNumbering: true,
   alignment: true,
+  fonts: true,
   links: true,
   quotes: true,
   code: true,

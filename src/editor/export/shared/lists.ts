@@ -17,12 +17,15 @@ export function documentLists(doc: Node): ResolvedList<Node>[] {
  */
 export function listHangings(
   lists: readonly ResolvedList<Node>[],
-  labelWidth: (label: string) => number,
+  labelWidth: (label: string, item: Node) => number,
   min: number,
   max: number,
 ): number[] {
   const root = lists.map((_, i) => i);
-  const widest = lists.map((list) => Math.max(min, ...list.labels.map(labelWidth)));
+  const widest = lists.map((list) => {
+    const items = children(list.node);
+    return Math.max(min, ...list.labels.map((label, i) => labelWidth(label, items[i])));
+  });
   lists.forEach((list, i) => {
     if (list.continues === null) return;
     root[i] = root[list.continues];

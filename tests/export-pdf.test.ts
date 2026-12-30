@@ -18,11 +18,12 @@ const link = (href: string) => ({ type: 'link', attrs: { href } });
 
 type Json = { [key: string]: unknown };
 
-async function define(...content: JSONContent[]) {
-  const doc: JSONContent = { type: 'doc', content };
+const define = (...content: JSONContent[]) => defineDoc({ type: 'doc', content });
+
+async function defineDoc(doc: JSONContent) {
   const warnings = new Warnings();
   const images = await loadImages(doc, warnings);
-  const fonts = new Fonts();
+  const fonts = await Fonts.load(doc);
   const { definition } = definePdf('Title', doc, { images, fonts, warnings });
   fonts.report(warnings);
   return { definition: definition as Json, warnings: warnings.list() };
@@ -173,6 +174,11 @@ describe('PDF export', () => {
     expect(warnings[0]).not.toContain('→');
   });
 
+  it('draws ballot crosses, which the fonts lack', async () => {
+    const { warnings } = await define(paragraph(text('yes ✓ no ✗')));
+    expect(warnings).toEqual([]);
+  });
+
   it('replaces images that cannot be loaded', async () => {
     const { definition, warnings } = await define({
       type: 'figure',
@@ -182,5 +188,48 @@ describe('PDF export', () => {
     expect(fragment(definition, '[Image: Chart]')).toBeDefined();
     expect(fragment(definition, 'Caption')).toBeDefined();
     expect(warnings).toEqual([expect.stringContaining('"Chart"')]);
+  });
+
+  const font = (fontFamily: string | null, fontSize: number | null = null) => ({ type: 'textStyle', attrs: { fontFamily, fontSize } });
+
+  it('uses the document font, and the font of marks and labels', async () => {
+    const { definition, warnings } = await defineDoc({
+      type: 'doc',
+      attrs: { fontFamily: 'Arial', fontSize: 10 },
+      content: [
+        paragraph(text('plain'), text('styled', font('Georgia', 20)), text('code', { type: 'code' }, font('Georgia', 20))),
+        { type: 'heading', attrs: { level: 1 }, content: [text('Head')] },
+        { type: 'orderedList', attrs: { prefix: '[', suffix: ']', pad: 4 }, content: [item(paragraph(text('item', font('Calibri', 14))))] },
+      ],
+    });
+    expect(definition.defaultStyle).toMatchObject({ font: 'Arimo', fontSize: 10 });
+    expect(fragment(definition, 'plain')).toMatchObject({ font: 'Arimo', fontSize: 10 });
+    expect(fragment(definition, 'styled')).toMatchObject({ font: 'Gelasio', fontSize: 20 });
+    expect(fragment(definition, 'code')).toMatchObject({ font: 'Courier', fontSize: 9.5 });
+    expect(fragment(definition, 'Head')).toMatchObject({ font: 'Arimo', fontSize: 16.5, bold: true });
+    expect(fragment(definition, '[0001]')).toMatchObject({ font: 'Carlito', fontSize: 14 });
+    expect(warnings).toEqual([]);
+  });
+
+  it('replaces fonts it cannot embed with similar ones, in one warning', async () => {
+    const { definition, warnings } = await define(
+      paragraph(text('sans', font('Verdana')), text('serif', font('Garamond')), text('mono', font('Lucida Console')), text('odd', font('constructor'))),
+    );
+    expect(['sans', 'serif', 'mono', 'odd'].map((value) => fragment(definition, value)?.font)).toEqual(['Arimo', 'Tinos', 'Cousine', 'Tinos']);
+    expect(warnings).toEqual([expect.stringContaining('"Verdana", "Garamond", "Lucida Console", "constructor"')]);
+  });
+
+  it('borrows characters a font lacks', async () => {
+    const { definition, warnings } = await define(paragraph(text('aЖb', font('Cambria'))));
+    expect(fragment(definition, 'a')).toMatchObject({ font: 'Caladea' });
+    expect(fragment(definition, 'Ж')).toMatchObject({ font: 'Roboto' });
+    expect(warnings).toEqual([]);
+  });
+
+  it.each(['Arial', 'Calibri', 'Cambria', 'Courier New', 'Georgia'])('keeps %s text searchable', async (fontFamily) => {
+    const sentence = 'fixed fields, coefficient, office, flow, waffle, attitude, Thought';
+    const doc: JSONContent = { type: 'doc', attrs: { fontFamily, fontSize: 12 }, content: [paragraph(text(sentence))] };
+    const result = await exportDocument({ format: 'pdf', title: 'Text', doc });
+    expect(extractText(Buffer.from(await result.blob.arrayBuffer()))).toContain(sentence);
   });
 });

@@ -1,7 +1,9 @@
 import { findParentNode, type Editor } from '@tiptap/core';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import type { EditorState } from '@tiptap/pm/state';
+import { documentFont } from '../../fonts';
 import type { BlockStyle } from '../../extensions/blockStyle';
+import { selectedFont } from '../../extensions/fontStyle';
 import { isNumberedParagraphList, selectedBlocks } from '../../extensions/bulkNumbering';
 import { activeOrderedList, previousOrderedList } from '../../extensions/numberedList';
 
@@ -19,6 +21,8 @@ export function readToolbarState(editor: Editor) {
     canUndo: can.undo(),
     canRedo: can.redo(),
     blockStyle: blockStyle(editor),
+    font: selectedFont(state),
+    documentFont: documentFont(state.doc.attrs),
     bold: editor.isActive('bold'),
     italic: editor.isActive('italic'),
     underline: editor.isActive('underline'),

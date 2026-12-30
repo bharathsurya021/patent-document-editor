@@ -22,6 +22,7 @@ import { Dialogs, type DialogRequest } from './components/dialogs/Dialogs';
 import { ChatPanel } from './components/panel/ChatPanel';
 import { ReviewPanel } from './components/panel/ReviewPanel';
 import { Header } from './components/shell/Header';
+import { documentFont } from './fonts';
 import { MenuBar } from './components/toolbar/MenuBar';
 import { Toolbar } from './components/toolbar/Toolbar';
 import { Button, Dialog, IconButton, type MenuItem } from './components/ui';
@@ -68,6 +69,8 @@ export interface AiEditorProps {
   /** Pending suggestions stored with `initialContent`. */
   initialSuggestions?: Suggestion[];
   title?: string;
+  /** Lets users rename the document. Store the name and pass it back as `title`. */
+  onTitleChange?: (title: string) => void;
   user?: EditorUser;
   readOnly?: boolean;
   features?: Partial<EditorFeatures>;
@@ -114,6 +117,7 @@ export function AiEditor(props: AiEditorProps) {
     initialContent,
     initialSuggestions,
     title = 'Untitled document',
+    onTitleChange,
     user,
     readOnly = false,
     placeholder,
@@ -139,6 +143,7 @@ export function AiEditor(props: AiEditorProps) {
   const [confirmExport, setConfirmExport] = useState<ExportFormat | null>(null);
   const [importFile, setImportFile] = useState<File | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  const titleInput = useRef<HTMLInputElement>(null);
   const chatInput = useRef<HTMLTextAreaElement>(null);
   const changeTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const editorRef = useRef<Editor | null>(null);
@@ -331,8 +336,11 @@ export function AiEditor(props: AiEditorProps) {
         if (!target || target.isDestroyed) return;
         // One undoable step, separate from whatever was typed just before.
         target.view.dispatch(closeHistory(target.state.tr));
-        target.commands.setContent(doc, { errorOnInvalidContent: true });
+        const { family, size } = documentFont(doc.attrs);
+        target.chain().setContent(doc, { errorOnInvalidContent: true }).setDocumentFont({ family, size }).run();
         target.commands.focus('start');
+        const name = file.name.replace(/\.docx$/i, '').trim();
+        if (name) latest.current.props.onTitleChange?.(name);
         setNotice(
           warnings.length
             ? { tone: 'info', title: `Imported ${file.name} with notes:`, details: warnings }
@@ -400,6 +408,7 @@ export function AiEditor(props: AiEditorProps) {
   /* eslint-disable react-hooks/refs -- menu items only touch refs when chosen */
   const fileItems: MenuItem[] = [
     ...(onSave ? [{ id: 'save', label: 'Save', shortcut: 'Mod+S', onSelect: () => void save() }] : []),
+    ...(onTitleChange ? [{ id: 'rename', label: 'Rename', onSelect: () => titleInput.current?.select() }] : []),
     ...(features.importDocx
       ? [{ id: 'import', label: 'Import Word document…', shortcut: 'Mod+O', onSelect: () => fileInput.current?.click() }]
       : []),
@@ -436,6 +445,8 @@ export function AiEditor(props: AiEditorProps) {
     <div ref={rootRef} className={`aie ${className}`.trim()} onKeyDown={onKeyDown}>
       <Header
         title={title}
+        onTitleChange={readOnly ? undefined : onTitleChange}
+        titleRef={titleInput}
         saveStatus={props.saveStatus ?? saving.status}
         saveError={saving.error}
         onSave={onSave ? () => void save() : undefined}

@@ -2,11 +2,19 @@
 
 import { useState, useSyncExternalStore } from 'react';
 import { AiEditor, createHttpAiAdapter, type EditorSnapshot } from '@/editor';
-import { clearDemoDocument, embedDemoImage, loadDemoDocument, saveDemoDocument } from './demoStore';
+import {
+  clearDemoDocument,
+  embedDemoImage,
+  loadDemoDocument,
+  loadDemoTitle,
+  saveDemoDocument,
+  saveDemoTitle,
+} from './demoStore';
 import { sampleDocument } from './sampleDocument';
 
 const ai = createHttpAiAdapter({ endpoint: '/api/ai' });
 const user = { id: 'demo-user', name: 'Demo user' };
+const SAMPLE_TITLE = 'Self-regulating irrigation valve';
 const subscribe = () => () => {};
 
 /** Example host: owns the document, saving, images and the AI endpoint. */
@@ -21,9 +29,16 @@ function DemoDocument() {
     snapshot: loadDemoDocument() ?? { doc: sampleDocument, suggestions: [] },
   }));
 
+  const [title, setTitle] = useState(() => loadDemoTitle() ?? SAMPLE_TITLE);
+  const rename = (next: string) => {
+    setTitle(next);
+    saveDemoTitle(next);
+  };
+
   const reset = () => {
     if (!window.confirm('Replace your demo document with the original sample?')) return;
     clearDemoDocument();
+    setTitle(SAMPLE_TITLE);
     setDocument(({ version }) => ({ version: version + 1, snapshot: { doc: sampleDocument, suggestions: [] } }));
   };
 
@@ -38,7 +53,8 @@ function DemoDocument() {
       <main className="demo-editor">
         <AiEditor
           key={document.version}
-          title="Self-regulating irrigation valve"
+          title={title}
+          onTitleChange={rename}
           initialContent={document.snapshot.doc}
           initialSuggestions={document.snapshot.suggestions}
           user={user}

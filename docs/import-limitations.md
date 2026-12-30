@@ -24,7 +24,11 @@ skipped levels, style-linked lists and zero-padded formats such as `[0001]`.
 
 ## Text and layout
 
-- Fonts, sizes, colours and highlighting are dropped. Warns.
+- Colours and highlighting are dropped. Warns.
+- The most common font and size of the running text become the document's font. Text that looks
+  different, including headings, keeps its own. In files this editor exported, the Normal style decides.
+- Fonts and sizes set by a table style, and separate fonts for East Asian or right-to-left text, are not read.
+- Symbol fonts such as Wingdings become ordinary characters in the surrounding font.
 - Headings 5 to 9 become level 4 (warns). The Title style becomes level 1.
 - First-line indents, tab stops, line spacing, columns and page setup are dropped. Indentation is
   rounded to steps of half an inch.

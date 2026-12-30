@@ -4,17 +4,25 @@
   "private": true,
   "description": "Embeddable AI rich-text editor built on Tiptap open source",
   "scripts": {
+    "fonts": "node scripts/build-fonts.mjs",
+    "prepare": "npm run fonts",
+    "predev": "npm run fonts",
     "dev": "next dev",
+    "prebuild": "npm run fonts",
     "build": "next build",
     "start": "next start",
+    "pretypecheck": "npm run fonts",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
+    "pretest": "npm run fonts",
     "test": "vitest run",
-    "build:lib": "tsc -p tsconfig.lib.json && node scripts/copy-styles.mjs"
+    "prebuild:lib": "npm run fonts",
+    "build:lib": "tsc -p tsconfig.lib.json && node scripts/copy-styles.mjs && node scripts/build-fonts.mjs --licenses dist/editor/export/pdf/font-data"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",
     "@tiptap/core": "^3.35.3",
+    "@tiptap/extension-document": "^3.35.3",
     "@tiptap/extension-mathematics": "^3.35.3",
     "@tiptap/extension-subscript": "^3.35.3",
     "@tiptap/extension-superscript": "^3.35.3",
@@ -37,6 +45,12 @@
     "server-only": "^0.0.1"
   },
   "devDependencies": {
+    "@expo-google-fonts/arimo": "^0.4.3",
+    "@expo-google-fonts/caladea": "^0.4.2",
+    "@expo-google-fonts/carlito": "^0.4.1",
+    "@expo-google-fonts/cousine": "^0.4.3",
+    "@expo-google-fonts/gelasio": "^0.4.1",
+    "@expo-google-fonts/tinos": "^0.4.2",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",

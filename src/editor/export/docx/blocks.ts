@@ -14,6 +14,7 @@ import {
   WidthType,
   type IParagraphOptions,
 } from 'docx';
+import { captionSize, headingSize, itemFont } from '../../fonts';
 import { placeholderText, type ImageMap } from '../shared/images';
 import {
   alignOf, children, clamp, hasInlineContent, headingLevel, indentOf, numberAttr, plainText, stringAttr, type Node,
@@ -24,7 +25,7 @@ import { excerpt, type Warnings } from '../shared/warnings';
 import { codeRuns, inlineRuns } from './inline';
 import type { Formulas } from './math';
 import { LIST_STEP, type Marker, type NumberingPlan } from './numbering';
-import { COLORS, PARAGRAPH_GAP, STYLE } from './styles';
+import { COLORS, halfPoints, PARAGRAPH_GAP, STYLE } from './styles';
 
 export type Block = Paragraph | Table;
 
@@ -33,6 +34,8 @@ export interface Services {
   formulas: Formulas;
   images: ImageMap;
   warnings: Warnings;
+  /** Size of the document's text, in pt. */
+  size: number;
 }
 
 /** Where blocks sit on the page. All lengths in twips. */
@@ -101,7 +104,7 @@ export class BlockBuilder {
           new Paragraph({
             ...this.frame(place),
             alignment: AlignmentType.CENTER,
-            children: [this.services.formulas.render(node, true, place.width / TWIPS_PER_PX)],
+            children: [this.services.formulas.render(node, true, place.width / TWIPS_PER_PX, this.services.size)],
           }),
         ];
       case 'horizontalRule':
@@ -129,7 +132,7 @@ export class BlockBuilder {
   private paragraph(node: Node, place: Place, marker?: Marker, heading?: IParagraphOptions['heading']): Paragraph {
     const align = alignOf(node);
     const left = place.left + indentOf(node) * INDENT_STEP;
-    const { warnings, formulas } = this.services;
+    const { warnings, formulas, size } = this.services;
     return new Paragraph({
       ...this.frame({ ...place, left }, marker?.hanging),
       heading,
@@ -137,10 +140,13 @@ export class BlockBuilder {
       alignment: align && ALIGN[align],
       spacing: place.endsList && !heading ? { after: PARAGRAPH_GAP } : undefined,
       numbering: marker && { reference: marker.reference, level: marker.level, instance: 0 },
+      // The paragraph mark decides how the label looks.
+      run: marker && labelFont(node),
       children: inlineRuns(children(node), {
         warnings,
         formulas,
         bold: place.isHeader,
+        size: heading ? headingSize(headingLevel(node), size) : size,
         maxWidth: place.width / TWIPS_PER_PX,
       }),
     });
@@ -263,18 +269,24 @@ export class BlockBuilder {
       out.push(new Paragraph({ ...base, spacing: { before: 120, after: hasCaption ? 0 : 200 }, children: [picture] }));
     } else {
       const text = { type: 'text', text: placeholderText(node), marks: [{ type: 'italic' }] };
-      out.push(new Paragraph({ ...base, children: this.inline([text], place) }));
+      out.push(new Paragraph({ ...base, children: this.inline([text], place, this.services.size) }));
     }
     if (hasCaption) {
-      out.push(new Paragraph({ ...base, keepNext: false, style: 'Caption', children: this.inline(children(node), place) }));
+      out.push(new Paragraph({ ...base, keepNext: false, style: 'Caption', children: this.inline(children(node), place, captionSize(this.services.size)) }));
     }
     return out;
   }
 
-  private inline(nodes: readonly Node[], place: Place) {
+  private inline(nodes: readonly Node[], place: Place, size: number) {
     const { warnings, formulas } = this.services;
-    return inlineRuns(nodes, { warnings, formulas, bold: false, maxWidth: place.width / TWIPS_PER_PX });
+    return inlineRuns(nodes, { warnings, formulas, bold: false, size, maxWidth: place.width / TWIPS_PER_PX });
   }
+}
+
+function labelFont(paragraph: Node): IParagraphOptions['run'] {
+  const { family, size } = itemFont({ content: [paragraph] });
+  if (!family && !size) return undefined;
+  return { font: family ?? undefined, size: size ? halfPoints(size) : undefined };
 }
 
 function bodyStyle(place: Place): string | undefined {

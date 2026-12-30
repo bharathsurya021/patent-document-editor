@@ -4,13 +4,15 @@ import { children, marksOf, plainText, type Marks, type Node } from '../shared/n
 import { cleanText } from '../shared/xml';
 import { excerpt, type Warnings } from '../shared/warnings';
 import type { Formulas } from './math';
-import { CODE_FONT, COLORS } from './styles';
+import { CODE_FONT, COLORS, halfPoints } from './styles';
 
 export interface InlineContext {
   formulas: Formulas;
   warnings: Warnings;
   /** Header cells are bold throughout. */
   bold: boolean;
+  /** Size of text without one of its own, in pt. */
+  size: number;
   /** Width available to a formula, in px. */
   maxWidth: number;
 }
@@ -44,7 +46,7 @@ function inlineNode(node: Node, context: InlineContext, isLink: boolean): Paragr
     case 'hardBreak':
       return [new TextRun({ break: 1 })];
     case 'inlineMath':
-      return [context.formulas.render(node, false, context.maxWidth)];
+      return [context.formulas.render(node, false, context.maxWidth, context.size, marksOf(node).size)];
     default:
       context.warnings.add(`Unsupported content "${node.type ?? 'unknown'}" was exported as plain text.`);
       return children(node).length
@@ -63,6 +65,8 @@ function textRun(text: string, marks: Marks, bold: boolean, isLink: boolean): Te
     superScript: marks.superscript || undefined,
     subScript: marks.subscript || undefined,
     underline: marks.underline ? {} : undefined,
+    font: marks.family ?? undefined,
+    size: marks.size ? halfPoints(marks.size) : undefined,
     ...(marks.code && {
       font: CODE_FONT,
       size: 20,

@@ -4,6 +4,7 @@ import { ImportError } from '../errors';
 import type { ImportOptions, ImportResult } from '../types';
 import { StoryConverter } from './body';
 import type { ImportContext } from './context';
+import { commonFont, settleFonts } from './fonts';
 import { finalizeDocument } from './finalize';
 import { Images } from './images';
 import { Notes } from './inline';
@@ -25,7 +26,7 @@ export async function convertDocx(file: Blob, options: ImportOptions): Promise<I
   const relationships = await zip.relationships(mainPart);
   const parts = new Parts(zip, relationships);
   const warnings = new Warnings();
-  const styles = new Styles(await parts.xml('styles'));
+  const styles = new Styles(await parts.xml('styles'), await parts.xml('theme'));
   const context: ImportContext = {
     styles,
     numbering: new Numbering(await parts.xml('numbering'), styles),
@@ -38,13 +39,17 @@ export async function convertDocx(file: Blob, options: ImportOptions): Promise<I
 
   const sections = readSections(body);
   const content = new StoryConverter(context, relationships).convert(body, { width: DEFAULT_WIDTH, sections });
+  const normalFont = styles.font(undefined, [], styles.paragraph(null).chain);
+  // Our own files name the document's font in the Normal style. Others often leave that style unused.
+  const font = (context.isOwnExport ? null : commonFont(content)) ?? normalFont;
   content.push(...(await convertNotes(parts, context)));
   if (await parts.hasHeaderText()) warnings.add('headers');
 
   await context.images.resolve();
   const draft: JSONContent = { type: 'doc', content };
   assignNumbering(draft, context.labels);
-  const doc = finalizeDocument(draft.content ?? []);
+  settleFonts(draft, font);
+  const doc = finalizeDocument(draft);
   return { doc, title: (await fileTitle(zip)) ?? titleParagraph(body, context), warnings: warnings.list() };
 }
 

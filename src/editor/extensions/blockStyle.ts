@@ -43,6 +43,7 @@ export function clearFormatting(chain: ChainedCommands): ChainedCommands {
     .unsetSuperscript()
     .unsetSubscript()
     .unsetCode()
+    .unsetFont()
     .unsetTextAlign();
 }
 

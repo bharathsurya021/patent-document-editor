@@ -187,6 +187,8 @@ export interface EditorFeatures {
   lists: boolean;
   customNumbering: boolean;
   alignment: boolean;
+  /** Font, size and document font controls. */
+  fonts: boolean;
   links: boolean;
   quotes: boolean;
   code: boolean;

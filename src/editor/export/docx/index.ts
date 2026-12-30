@@ -1,5 +1,6 @@
 import { AlignmentType, Document, Footer, PageNumber, Packer, Paragraph, TextRun } from 'docx';
 import JSZip from 'jszip';
+import { documentFont } from '../../fonts';
 import { loadImages } from '../shared/images';
 import { children, type Node } from '../shared/nodes';
 import type { Warnings } from '../shared/warnings';
@@ -7,7 +8,7 @@ import { cleanText } from '../shared/xml';
 import { BlockBuilder } from './blocks';
 import { Formulas } from './math';
 import { applyZeroPadding, NumberingPlan } from './numbering';
-import { COLORS, styles } from './styles';
+import { COLORS, stylesFor } from './styles';
 
 export const DOCX_TYPE = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
@@ -16,9 +17,10 @@ const PAGE = { width: 11_906, height: 16_838, margin: 1440 };
 
 /** Builds the Word file. `doc` must be a private copy of the document. */
 export async function buildDocx(title: string, doc: Node, warnings: Warnings): Promise<Uint8Array> {
+  const font = documentFont(doc.attrs);
   const [images, formulas] = await Promise.all([loadImages(doc, warnings), Formulas.prepare(doc, warnings)]);
   const numbering = new NumberingPlan(doc, warnings);
-  const content = new BlockBuilder({ numbering, formulas, images, warnings }).blocks(children(doc), {
+  const content = new BlockBuilder({ numbering, formulas, images, warnings, size: font.size }).blocks(children(doc), {
     left: 0,
     width: PAGE.width - 2 * PAGE.margin,
     listDepth: 0,
@@ -31,7 +33,7 @@ export async function buildDocx(title: string, doc: Node, warnings: Warnings): P
     title: cleanText(title),
     creator: '',
     lastModifiedBy: '',
-    styles,
+    styles: stylesFor(font),
     numbering: numbering.options(),
     sections: [
       {

@@ -1,3 +1,4 @@
+import { fontMarkOf } from '../../fonts';
 import type { JSONContent } from '../../types';
 
 export type Node = JSONContent;
@@ -15,6 +16,9 @@ export interface Marks {
   subscript: boolean;
   code: boolean;
   href: unknown;
+  /** Null where the text follows its block. Code has a font of its own. */
+  family: string | null;
+  size: number | null;
 }
 
 export function children(node: Node): Node[] {
@@ -64,7 +68,9 @@ export function clamp(value: number, min: number, max: number): number {
 export function marksOf(node: Node): Marks {
   const marks = node.marks ?? [];
   const has = (type: string) => marks.some((mark) => mark.type === type);
+  const font = has('code') ? { family: null, size: null } : fontMarkOf(node);
   return {
+    ...font,
     bold: has('bold'),
     italic: has('italic'),
     underline: has('underline'),

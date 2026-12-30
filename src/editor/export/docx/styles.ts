@@ -1,6 +1,6 @@
 import type { IStylesOptions } from 'docx';
+import { captionSize, headingSize, type FontStyle } from '../../fonts';
 
-export const BODY_FONT = 'Calibri';
 export const CODE_FONT = 'Consolas';
 
 export const COLORS = {
@@ -18,52 +18,56 @@ export const STYLE = { quote: 'Quote', code: 'CodeBlock', table: 'TableText' } a
 /** Space after a body paragraph, in twips. */
 export const PARAGRAPH_GAP = 140;
 
-const heading = (size: number, before: number, after: number) => ({
-  run: { size, bold: true, italics: false, color: COLORS.heading, font: BODY_FONT },
-  paragraph: { spacing: { before, after, line: 252 }, keepNext: true, keepLines: true },
-});
+/** Word counts sizes in half-points. */
+export const halfPoints = (size: number) => Math.round(size * 2);
 
-export const styles: IStylesOptions = {
-  default: {
-    document: {
-      run: { font: BODY_FONT, size: 22 },
-      paragraph: { spacing: { after: PARAGRAPH_GAP, line: 276 } },
+export function stylesFor({ family, size }: FontStyle): IStylesOptions {
+  const heading = (level: number, before: number, after: number) => ({
+    run: { size: halfPoints(headingSize(level, size)), bold: true, italics: false, color: COLORS.heading, font: family },
+    paragraph: { spacing: { before, after, line: 252 }, keepNext: true, keepLines: true },
+  });
+  return {
+    default: {
+      document: {
+        run: { font: family, size: halfPoints(size) },
+        paragraph: { spacing: { after: PARAGRAPH_GAP, line: 276 } },
+      },
+      heading1: heading(1, 320, 120),
+      heading2: heading(2, 280, 100),
+      heading3: heading(3, 240, 80),
+      heading4: heading(4, 200, 60),
+      listParagraph: { paragraph: { spacing: { after: 60 } } },
+      hyperlink: { run: { color: COLORS.link, underline: { type: 'single' } } },
+      caption: {
+        run: { size: halfPoints(captionSize(size)), italics: false, color: COLORS.muted },
+        paragraph: { spacing: { before: 60, after: 200 } },
+      },
     },
-    heading1: heading(36, 320, 120),
-    heading2: heading(28, 280, 100),
-    heading3: heading(24, 240, 80),
-    heading4: heading(22, 200, 60),
-    listParagraph: { paragraph: { spacing: { after: 60 } } },
-    hyperlink: { run: { color: COLORS.link, underline: { type: 'single' } } },
-    caption: {
-      run: { size: 19, italics: false, color: COLORS.muted },
-      paragraph: { spacing: { before: 60, after: 200 } },
-    },
-  },
-  paragraphStyles: [
-    {
-      id: STYLE.quote,
-      name: 'Quote',
-      basedOn: 'Normal',
-      next: 'Normal',
-      quickFormat: true,
-      run: { color: COLORS.muted },
-    },
-    {
-      id: STYLE.code,
-      name: 'Code Block',
-      basedOn: 'Normal',
-      next: 'Normal',
-      quickFormat: true,
-      run: { font: CODE_FONT, size: 19, noProof: true },
-      paragraph: { spacing: { before: 160, after: 180, line: 252 } },
-    },
-    {
-      id: STYLE.table,
-      name: 'Table Text',
-      basedOn: 'Normal',
-      quickFormat: true,
-      paragraph: { spacing: { before: 20, after: 20, line: 259 } },
-    },
-  ],
-};
+    paragraphStyles: [
+      {
+        id: STYLE.quote,
+        name: 'Quote',
+        basedOn: 'Normal',
+        next: 'Normal',
+        quickFormat: true,
+        run: { color: COLORS.muted },
+      },
+      {
+        id: STYLE.code,
+        name: 'Code Block',
+        basedOn: 'Normal',
+        next: 'Normal',
+        quickFormat: true,
+        run: { font: CODE_FONT, size: 19, noProof: true },
+        paragraph: { spacing: { before: 160, after: 180, line: 252 } },
+      },
+      {
+        id: STYLE.table,
+        name: 'Table Text',
+        basedOn: 'Normal',
+        quickFormat: true,
+        paragraph: { spacing: { before: 20, after: 20, line: 259 } },
+      },
+    ],
+  };
+}

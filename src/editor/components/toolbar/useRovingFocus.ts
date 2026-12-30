@@ -44,5 +44,5 @@ export function useRovingFocus() {
 
 function toolbarControls(toolbar: HTMLElement | null): HTMLElement[] {
   if (!toolbar) return [];
-  return [...toolbar.querySelectorAll<HTMLElement>('button:not([role^="menuitem"])')];
+  return [...toolbar.querySelectorAll<HTMLElement>('button:not([role^="menuitem"]), input')];
 }

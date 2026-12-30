@@ -60,6 +60,28 @@ describe('round trip through our Word export', () => {
     );
   });
 
+  it('keeps the document font and the text that differs from it', async () => {
+    const styled = (text: string, fontFamily: string | null, fontSize: number | null, ...marks: string[]): JSONContent => ({
+      type: 'text', text, marks: [...marks.map((type) => ({ type })), { type: 'textStyle', attrs: { fontFamily, fontSize } }],
+    });
+    const content = [
+      h(1, 'Heading'), h(3, 'Lower heading'),
+      { type: 'heading', attrs: { level: 2 }, content: [styled('Own heading', 'Arial', 30)] },
+      p('plain ', styled('font', 'Georgia', null), styled('size', null, 9.5, 'bold'), styled('both', 'Garamond', 24, 'italic'), marked('2', 'superscript')),
+      p(styled('whole line', 'Arial', 10)),
+      ol({ prefix: '[', suffix: ']', pad: 4 }, li(p(styled('numbered', 'Calibri', 14)))),
+      quote(p('quoted')),
+      p('end'),
+    ];
+    for (const attrs of [{ fontFamily: 'Times New Roman', fontSize: 12 }, { fontFamily: 'Cambria', fontSize: 10.5 }]) {
+      const doc = Node.fromJSON(schema, { type: 'doc', attrs, content }).toJSON() as JSONContent;
+      const { blob } = await exportDocument({ format: 'docx', title: 'Fonts', doc });
+      const result = await importDocx(blob);
+      expect(result.doc).toEqual(doc);
+      expect(result.warnings).toEqual([]);
+    }
+  });
+
   it('keeps every kind of numbering', async () => {
     await expectSame(
       ol({ prefix: '[', suffix: ']', pad: 4 }, li(p('a')), li(p('b'))),

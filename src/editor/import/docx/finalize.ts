@@ -3,9 +3,8 @@ import { getSchema, type JSONContent } from '@tiptap/core';
 import { Node, type Schema } from '@tiptap/pm/model';
 import { createExtensions } from '../../extensions';
 
-export function finalizeDocument(content: JSONContent[]): JSONContent {
+export function finalizeDocument(doc: JSONContent): JSONContent {
   const schema = getSchema(createExtensions());
-  const doc: JSONContent = { type: 'doc', content };
   tidy(doc, schema);
   const node = Node.fromJSON(schema, doc);
   node.check();

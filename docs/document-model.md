@@ -31,6 +31,11 @@ Hosts store this JSON as is. The shapes below are the persistence and export con
 `bold`, `italic`, `underline`, `strike`, `superscript`, `subscript`, `code`, and `link` (`href`).
 `superscript` and `subscript` exclude each other.
 
+Fonts: `doc` has `fontFamily` and `fontSize` (points, default Times New Roman 12). Heading and caption
+sizes are in proportion to it. Text that differs carries a `textStyle` mark with `fontFamily` and
+`fontSize`, each `null` when it is the block's own. [`src/editor/fonts.ts`](../src/editor/fonts.ts)
+holds the rules for the canvas, the exporters and Word import.
+
 ## Numbering
 
 `orderedList` attributes: `start`, `numStyle` (`auto`, `decimal`, `lower-alpha`, `upper-alpha`,

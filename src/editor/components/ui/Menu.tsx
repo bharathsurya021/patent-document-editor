@@ -22,6 +22,8 @@ export interface MenuItem {
   icon?: ReactNode;
   /** For example "Mod+Enter". */
   shortcut?: string;
+  /** CSS value for the label, to show a font in itself. */
+  fontFamily?: string;
   onSelect: () => void;
   disabled?: boolean;
   separatorBefore?: boolean;
@@ -327,7 +329,9 @@ function MenuRow({
           <span className="aie-menu__check">{item.checked && <Check />}</span>
         )}
         {item.icon && <span className="aie-menu__icon">{item.icon}</span>}
-        <span className="aie-menu__label">{item.label}</span>
+        <span className="aie-menu__label" style={item.fontFamily ? { fontFamily: item.fontFamily } : undefined}>
+          {item.label}
+        </span>
         {item.shortcut && <kbd className="aie-kbd">{formatShortcut(item.shortcut)}</kbd>}
         {item.submenu && <ChevronRight className="aie-menu__more" />}
       </button>

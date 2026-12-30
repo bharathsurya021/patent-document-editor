@@ -3,6 +3,7 @@
  * number; this module only finds Word formats that reproduce its labels.
  */
 import { AlignmentType, LevelFormat, type ILevelsOptions, type INumberingOptions } from 'docx';
+import { documentFont, itemFont } from '../../fonts';
 import {
   concreteStyle,
   formatNumber,
@@ -56,7 +57,12 @@ export class NumberingPlan {
 
   constructor(doc: Node, warnings: Warnings) {
     const lists = documentLists(doc);
-    const hanging = listHangings(lists, labelWidth, LIST_STEP, MAX_HANGING);
+    const font = documentFont(doc.attrs);
+    const width = (label: string, item: Node) => {
+      const own = itemFont(item);
+      return labelWidth(label, own.size ?? font.size, own.family ?? font.family);
+    };
+    const hanging = listHangings(lists, width, LIST_STEP, MAX_HANGING);
     const lastReference: string[] = [];
 
     lists.forEach((list, index) => {
@@ -124,16 +130,17 @@ export class NumberingPlan {
   }
 }
 
-/** Generous width of a label and its gap in twips, for 11 pt Calibri. */
-function labelWidth(label: string): number {
+/** Generous width of a label and its gap in twips. */
+function labelWidth(label: string, size: number, family: string): number {
   let em = 0.45;
   for (const character of label) {
-    if (/[ijl.,:;'|!()[\]{} ]/.test(character)) em += 0.32;
+    if (/mono|courier|consol/i.test(family)) em += 0.6;
+    else if (/[ijl.,:;'|!()[\]{} ]/.test(character)) em += 0.32;
     else if (/[MWmw%@]/.test(character)) em += 0.92;
     else if (/[A-Z]/.test(character)) em += 0.66;
     else em += character.charCodeAt(0) < 0x2000 ? 0.55 : 1;
   }
-  return Math.ceil((em * 220) / 60) * 60;
+  return Math.ceil((em * size * 20) / 60) * 60;
 }
 
 /** Finds the Word format that shows `value` exactly as `formatLabel` does. */

@@ -5,6 +5,7 @@ import { normalizeLink } from '../../urls';
 import { contentOf } from './content';
 import type { ImportContext } from './context';
 import { FieldTracker, linkInstruction } from './fields';
+import { fontMark } from './fonts';
 import { convertMath, formulasIn, isMath, pictureFormula } from './math';
 import type { Relationships } from './package';
 import type { ParagraphStyle, Toggle } from './styles';
@@ -213,6 +214,7 @@ export class InlineReader {
     if ((position === 'superscript' || position === 'subscript') && !isNoteMark(props?.parentElement)) {
       marks.push({ type: position });
     }
+    marks.push(fontMark(styles.font(props, chain, paragraph)));
     if (role !== 'code' && hasCustomLook(props)) warnings.add('formatting');
     return marks;
   }
@@ -323,10 +325,6 @@ function hasCustomLook(props: Element | undefined): boolean {
         return value !== 'auto' && !/^0{6}$/.test(value ?? '');
       case 'highlight':
         return value !== 'none';
-      case 'sz':
-        return true;
-      case 'rFonts':
-        return fontOf(props) !== '';
       default:
         return false;
     }

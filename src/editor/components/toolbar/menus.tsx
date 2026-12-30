@@ -27,6 +27,7 @@ import {
   setBlockStyle,
   type BlockStyle,
 } from '../../extensions/blockStyle';
+import { FONT_SIZE_SHORTCUTS } from '../../extensions/fontStyle';
 import { PARAGRAPH_NUMBERING } from '../../extensions/bulkNumbering';
 import { insertAfterSelection } from '../../extensions/insertion';
 import type { MenuItem } from '../ui/Menu';
@@ -220,7 +221,7 @@ export function editItems({ editor, state }: MenuContext): MenuItem[] {
 }
 
 export function formatItems(context: MenuContext): MenuItem[] {
-  const { editor, features, state } = context;
+  const { editor, features, state, onOpenDialog } = context;
   const act = (command: (chain: ChainedCommands) => ChainedCommands) => () =>
     void command(editor.chain().focus()).run();
   const parent = (id: string, label: string, submenu: MenuItem[]): MenuItem | false =>
@@ -236,6 +237,12 @@ export function formatItems(context: MenuContext): MenuItem[] {
       : []),
     { id: 'superscript', label: 'Superscript', shortcut: 'Mod+.', onSelect: act((c) => c.toggleSuperscript()) },
     { id: 'subscript', label: 'Subscript', shortcut: 'Mod+,', onSelect: act((c) => c.toggleSubscript()) },
+  ];
+  const { larger, smaller } = FONT_SIZE_SHORTCUTS;
+  const fonts: MenuItem[] = [
+    { id: 'larger', label: 'Larger text', shortcut: larger.label, onSelect: act((c) => c.stepFontSize(1)) },
+    { id: 'smaller', label: 'Smaller text', shortcut: smaller.label, onSelect: act((c) => c.stepFontSize(-1)) },
+    { id: 'document-font', label: 'Document font…', separatorBefore: true, onSelect: () => onOpenDialog({ type: 'documentFont' }) },
   ];
   const indentation: MenuItem[] = [
     {
@@ -270,6 +277,7 @@ export function formatItems(context: MenuContext): MenuItem[] {
 
   const items: Array<MenuItem | false> = [
     parent('text', 'Text', text),
+    parent('fonts', 'Font', features.fonts ? fonts : []),
     parent('styles', 'Paragraph styles', blockStyleItems(context)),
     parent('align', 'Align', features.alignment ? alignment : []),
     parent('indentation', 'Indent', indentation),

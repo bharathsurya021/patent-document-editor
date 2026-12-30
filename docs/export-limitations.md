@@ -22,11 +22,15 @@ Anything marked "warns" is also reported in `ExportResult.warnings`.
 - Ruled arrays and unusual enclosures become pictures (warns).
 - Nested quotes show only the innermost bar, and the bar can break between different kinds of content.
 - Word ignores page breaks inside table cells.
-- The fonts (Calibri, Consolas, Cambria Math) are not embedded.
+- Fonts are not embedded. A computer without the document's fonts, Consolas (code) or Cambria Math (formulas) shows others.
 
 ## PDF
 
-- The fonts cover Latin, Greek and Cyrillic. Common arrows and math symbols are drawn as vectors, so they cannot be searched or copied. Other scripts and emoji appear as empty boxes (warns).
+- Office fonts cannot be embedded, so free fonts with the same letter widths stand in: Arimo for Arial, Tinos for
+  Times New Roman, Carlito for Calibri, Caladea for Cambria, Gelasio for Georgia and Cousine for Courier New. Any other
+  font is replaced by the most similar of these, and lines may break differently (warns). Code is always set in Courier.
+- The fonts are downloaded at the first PDF export that uses them: 0.1 to 1 MB per style, before compression.
+- The fonts cover Latin, Greek and Cyrillic; a character missing from one is taken from Roboto. Common arrows and math symbols are drawn as vectors, so they cannot be searched or copied. Other scripts and emoji appear as empty boxes (warns).
 - Formulas are vector drawings: they cannot be searched or copied, and a link on one is lost.
 - An inline formula wider than the line is shrunk to fit; it does not wrap.
 - The file is not tagged for accessibility, so image alt text is not included.

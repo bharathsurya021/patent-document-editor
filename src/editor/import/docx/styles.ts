@@ -1,4 +1,6 @@
 /** Named styles, and what they mean for the editor's block types. */
+import type { FontStyle } from '../../fonts';
+import { resolveFont, ThemeFonts, type FontSettings } from './fonts';
 import { attr, child, children, childVal, flag, isOn, path, toInt } from './xml';
 
 interface Style {
@@ -31,8 +33,11 @@ export class Styles {
   private readonly defaults = new Map<string, string>();
   private readonly resolved = new Map<string, ParagraphStyle>();
   private readonly docDefaults: Element | undefined;
+  private readonly fonts: ThemeFonts;
+  private readonly fontCache = new Map<Style, FontSettings>();
 
-  constructor(root: Element | null) {
+  constructor(root: Element | null, theme: Element | null = null) {
+    this.fonts = new ThemeFonts(theme);
     this.docDefaults = child(root, 'docDefaults');
     for (const element of children(root)) {
       const id = attr(element, 'styleId');
@@ -84,6 +89,24 @@ export class Styles {
 
   defaultToggle(name: Toggle): boolean {
     return flag(path(this.docDefaults, 'rPrDefault', 'rPr'), name) ?? false;
+  }
+
+  /** The font a run is shown in: its own settings, its character style, the paragraph's style, the defaults. */
+  font(props: Element | undefined, character: readonly Style[], paragraph: readonly Style[]): FontStyle {
+    return resolveFont([
+      this.fonts.settings(props),
+      ...[...character, ...paragraph].map((style) => this.styleFont(style)),
+      this.fonts.settings(path(this.docDefaults, 'rPrDefault', 'rPr')),
+    ]);
+  }
+
+  private styleFont(style: Style): FontSettings {
+    let font = this.fontCache.get(style);
+    if (!font) {
+      font = this.fonts.settings(child(style.element, 'rPr'));
+      this.fontCache.set(style, font);
+    }
+    return font;
   }
 
   isCode(chain: readonly Style[]): boolean {

@@ -3,6 +3,7 @@
 import type { Editor } from '@tiptap/core';
 import type { EditorFeatures, ImageUploadResult } from '../../types';
 import type { MenuItem } from '../ui/Menu';
+import { DocumentFontDialog } from './DocumentFontDialog';
 import { ImageDialog } from './ImageDialog';
 import { LinkDialog } from './LinkDialog';
 import { MathDialog } from './MathDialog';
@@ -19,6 +20,7 @@ export type DialogRequest =
   | { type: 'numbering' }
   | { type: 'symbol' }
   | { type: 'table' }
+  | { type: 'documentFont' }
   | { type: 'shortcuts' };
 
 export interface DialogsProps {
@@ -69,6 +71,8 @@ export function Dialogs({
       return <SymbolDialog {...common} onError={onError} />;
     case 'table':
       return <TableDialog {...common} />;
+    case 'documentFont':
+      return <DocumentFontDialog {...common} />;
     case 'shortcuts':
       return <ShortcutsDialog {...common} features={features} fileItems={fileItems} viewItems={viewItems} />;
   }

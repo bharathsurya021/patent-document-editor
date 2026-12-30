@@ -12,6 +12,8 @@ import {
   type ResolvedList,
   type TreeReader,
 } from '../numbering/numbering';
+import { documentFont, fontStack, type FontStyle } from '../fonts';
+import { blockFont, effectiveFont } from './fontStyle';
 import {
   applyParagraphNumbers,
   isNumberedParagraphList,
@@ -284,21 +286,44 @@ export function orderedListsWithPositions(doc: PMNode): Array<ResolvedList<PMNod
 
 function labelDecorations(doc: PMNode): DecorationSet {
   const decorations: Decoration[] = [];
+  const documentSize = documentFont(doc.attrs).size;
   for (const list of orderedListsWithPositions(doc)) {
+    const fonts = list.node.children.map((item) => labelFont(doc, item));
     const width = list.labels.reduce((max, label) => Math.max(max, label.length), 0);
     decorations.push(
       Decoration.node(list.pos, list.pos + list.node.nodeSize, {
-        style: `--label-width: ${width}ch`,
+        style: `--aie-label-space: ${labelSpace(width, Math.max(...fonts.map(({ size }) => size)))}pt`,
       }),
     );
     list.node.forEach((item, offset, index) => {
       const from = list.pos + 1 + offset;
       decorations.push(
-        Decoration.node(from, from + item.nodeSize, { 'data-label': list.labels[index] }),
+        Decoration.node(from, from + item.nodeSize, {
+          'data-label': list.labels[index],
+          style: labelStyle(fonts[index], documentSize),
+        }),
       );
     });
   }
   return DecorationSet.create(doc, decorations);
+}
+
+/** A number looks like the first text of its item. */
+function labelFont(doc: PMNode, item: PMNode): FontStyle {
+  const block = item.firstChild;
+  const text = block?.children.find((node) => node.type.name !== 'hardBreak');
+  return effectiveFont(text?.marks ?? [], block ? blockFont(doc, block) : documentFont(doc.attrs));
+}
+
+/** Room for the longest label, in points. Digits are a little over half as wide as the font is high. */
+function labelSpace(characters: number, size: number): number {
+  return Math.round(size * Math.max(1.6, characters * 0.56 + 0.75) * 10) / 10;
+}
+
+function labelStyle({ family, size }: FontStyle, documentSize: number): string {
+  // A line is never lower than the document's font, so a smaller label moves down to its baseline.
+  const top = Math.max(0, documentSize - size);
+  return `--label-font: ${fontStack(family)}; --label-size: ${size}pt; --label-drop: ${top}pt`;
 }
 
 export interface ActiveOrderedList {

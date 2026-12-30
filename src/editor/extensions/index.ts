@@ -10,6 +10,7 @@ import { SuggestionExtension, type EngineEvent } from '../suggestions/extension'
 import { isSafeLink } from '../urls';
 import { BlockIndent, Figure, PageBreak } from './blocks';
 import { BlockStyleKeys } from './blockStyle';
+import { DocumentWithFont, FontMark, FontStyles } from './fontStyle';
 import { NumberedList } from './numberedList';
 
 export interface ExtensionOptions {
@@ -29,7 +30,9 @@ const katexOptions = { throwOnError: false, strict: 'ignore', trust: false } as 
  */
 export function createExtensions({ placeholder, onEditMath, onSuggestionEvent }: ExtensionOptions = {}): Extensions {
   return [
+    DocumentWithFont,
     StarterKit.configure({
+      document: false,
       heading: { levels: [1, 2, 3, 4] },
       orderedList: false,
       link: {
@@ -41,6 +44,8 @@ export function createExtensions({ placeholder, onEditMath, onSuggestionEvent }:
         HTMLAttributes: { rel: 'noopener noreferrer nofollow', target: '_blank' },
       },
     }),
+    FontMark,
+    FontStyles,
     Superscript.extend(scripts),
     Subscript.extend(scripts),
     BlockStyleKeys,

@@ -1,3 +1,4 @@
+import { captionSize, documentFont, headingSize, itemFont, type FontStyle } from '../../fonts';
 import { renderTex } from '../math/tex';
 import { placeholderText, type ImageMap } from '../shared/images';
 import { bulletFor, documentLists, listHangings } from '../shared/lists';
@@ -10,7 +11,7 @@ import type { Warnings } from '../shared/warnings';
 import { CODE_FONT, type Fonts } from './fonts';
 import { inlineText, invalidFormula, sourceText } from './inline';
 import { svgNode, type Overlays } from './overlays';
-import { BODY, CAPTION_SIZE, CODE_SIZE, COLORS, HEADINGS, LIST_GAP, PAGE } from './theme';
+import { CODE_SIZE, COLORS, HEADINGS, LINE_HEIGHT, LIST_GAP, PAGE, PARAGRAPH_GAP } from './theme';
 
 export interface Services {
   fonts: Fonts;
@@ -41,6 +42,9 @@ interface Block {
 interface ListItemLabel {
   label: string;
   hanging: number;
+  /** Where the item's text differs from the document's font. */
+  family: string | null;
+  size: number | null;
 }
 
 const INDENT_STEP = 24;
@@ -54,22 +58,25 @@ const CODE_PADDING = 7;
 const MAX_IMAGE_HEIGHT = (PAGE.height - 2 * PAGE.margin) * 0.88;
 const PX = 0.75;
 const TAB_SIZE = 4;
-/** Room for two lines of body text. */
-const KEEP_WITH_NEXT = 32;
 
 export class BlockBuilder {
   private readonly labels = new Map<Node, ListItemLabel>();
   /** Outline ids of the enclosing headings, by level. */
   private readonly outline: { id: string; level: number }[] = [];
   private headingCount = 0;
+  private readonly font: FontStyle;
 
   constructor(private readonly services: Services, private readonly doc: Node) {
     const lists = documentLists(doc);
-    const measure = (label: string) => services.fonts.widthOf(label, BODY.size) + LABEL_GAP;
+    this.font = documentFont(doc.attrs);
+    const measure = (label: string, item: Node) => {
+      const own = itemFont(item);
+      return this.labelWidth(label, own.size ?? this.font.size, own.family ?? this.font.family, false) + LABEL_GAP;
+    };
     const hangings = listHangings(lists, measure, LIST_STEP, MAX_HANGING);
     lists.forEach((list, index) =>
       children(list.node).forEach((item, i) =>
-        this.labels.set(item, { label: list.labels[i], hanging: hangings[index] }),
+        this.labels.set(item, { label: list.labels[i], hanging: hangings[index], ...itemFont(item) }),
       ),
     );
   }
@@ -91,7 +98,7 @@ export class BlockBuilder {
     const blocks = nodes.flatMap((node, i) =>
       this.block(node, i < nodes.length - 1 ? { ...place, endsList: false } : place),
     );
-    return place.isFramed ? blocks : keepHeadingsWithNext(blocks);
+    return place.isFramed ? blocks : keepHeadingsWithNext(blocks, 2 * LINE_HEIGHT * this.font.size);
   }
 
   private block(node: Node, place: Place, label?: ListItemLabel): Block[] {
@@ -131,16 +138,17 @@ export class BlockBuilder {
 
   private paragraph(node: Node, place: Place, label?: ListItemLabel): Block {
     const indent = indentOf(node) * INDENT_STEP;
-    const gap = place.isList && !place.endsList ? LIST_GAP : BODY.gap;
+    const gap = place.isList && !place.endsList ? LIST_GAP : PARAGRAPH_GAP * this.font.size;
     return {
-      ...this.textLine(node, place, BODY.size, place.isHeader, label),
+      ...this.textLine(node, place, this.font.size, place.isHeader, label),
       margin: [place.left + indent, 0, 0, gap],
     };
   }
 
   private heading(node: Node, place: Place, label?: ListItemLabel): Block {
     const level = headingLevel(node);
-    const { size, above, below } = HEADINGS[level - 1];
+    const { above, below } = HEADINGS[level - 1];
+    const size = headingSize(level, this.font.size);
     return {
       ...this.textLine(node, { ...place, color: COLORS.heading }, size, true, label),
       ...this.outlineEntry(plainText(node), level),
@@ -163,21 +171,32 @@ export class BlockBuilder {
    * The label hangs in the margin of the first line. The unbreakable space
    * after it is stretched so that the text starts exactly at the margin.
    */
-  private labelText({ label, hanging }: ListItemLabel, place: Place, size: number, bold: boolean): object[] {
+  private labelText(item: ListItemLabel, place: Place, blockSize: number, bold: boolean): object[] {
     const { fonts } = this.services;
-    const context = { ...this.services, size, bold, color: place.color, maxWidth: hanging };
+    const { label, hanging } = item;
+    const size = item.size ?? blockSize;
+    const family = item.family ?? this.font.family;
+    const context = { ...this.services, family, size, bold, color: place.color, maxWidth: hanging };
     const pieces = inlineText([{ type: 'text', text: label }], context).map((piece) => ({ ...piece, noWrap: true }));
-    const drawn = fonts.split(label, false);
-    const width = drawn.reduce(
-      (sum, piece) => sum + ('symbol' in piece ? piece.symbol.width * size : fonts.widthOf(piece.text, size, bold)),
-      0,
-    );
-    const gap = Math.max(LABEL_GAP / 2, hanging - width);
-    const spacing = gap - fonts.widthOf('\u00A0', size);
+    const gap = Math.max(LABEL_GAP / 2, hanging - this.labelWidth(label, size, family, bold));
+    const spacing = gap - fonts.widthOf('\u00A0', size, { family });
     return [
       ...pieces,
-      { text: '\u00A0', fontSize: size, characterSpacing: spacing, noWrap: true, preserveTrailingSpaces: true },
+      {
+        text: '\u00A0',
+        font: fonts.nameOf(family),
+        fontSize: size,
+        characterSpacing: spacing,
+        noWrap: true,
+        preserveTrailingSpaces: true,
+      },
     ];
+  }
+
+  private labelWidth(label: string, size: number, family: string, bold: boolean): number {
+    const { fonts } = this.services;
+    const typeface = { family, bold };
+    return fonts.split(label, typeface).reduce((sum, piece) => sum + fonts.widthOfPiece(piece, size, typeface), 0);
   }
 
   private outlineEntry(text: string, level: number): object {
@@ -243,7 +262,7 @@ export class BlockBuilder {
     const endsList = !place.isList || place.endsList;
     const bullet = { label: bulletFor(place.listDepth), hanging: LIST_STEP };
     return items.flatMap((item, i) => {
-      const label = (node.type === 'orderedList' && this.labels.get(item)) || bullet;
+      const label = (node.type === 'orderedList' && this.labels.get(item)) || { ...bullet, ...itemFont(item) };
       const shift = Math.min(label.hanging, Math.max(0, place.width - MIN_TEXT_WIDTH));
       return this.listItem(item, label, {
         ...place,
@@ -332,12 +351,12 @@ export class BlockBuilder {
       });
     } else {
       const text = { type: 'text', text: placeholderText(node), marks: [{ type: 'italic' }] };
-      stack.push({ text: this.inline([text], place, BODY.size, false), alignment: 'center' });
+      stack.push({ text: this.inline([text], place, this.font.size, false), alignment: 'center' });
     }
     if (caption.length) {
       const muted = { ...place, color: COLORS.muted };
       stack.push({
-        text: this.inline(caption, muted, CAPTION_SIZE, false),
+        text: this.inline(caption, muted, captionSize(this.font.size), false),
         alignment: 'center',
         margin: [0, 5, 0, 0],
       });
@@ -352,7 +371,7 @@ export class BlockBuilder {
       const drawing = renderTex(latex, true);
       this.services.fonts.checkFormula(drawing.svg);
       const scale = Math.min(
-        BODY.size * 1.1,
+        this.font.size * 1.1,
         place.width / drawing.width,
         MAX_IMAGE_HEIGHT / (drawing.ascent + drawing.descent),
       );
@@ -373,7 +392,7 @@ export class BlockBuilder {
   }
 
   private inline(nodes: readonly Node[], place: Place, size: number, bold: boolean): object[] {
-    return inlineText(nodes, { ...this.services, size, bold, color: place.color, maxWidth: place.width });
+    return inlineText(nodes, { ...this.services, family: this.font.family, size, bold, color: place.color, maxWidth: place.width });
   }
 }
 
@@ -388,11 +407,11 @@ function frame(content: Block[], margin: Block['margin'], width: number, layout:
  * instead the heading reserves some room below itself, and the next block
  * moves back up into it.
  */
-function keepHeadingsWithNext(blocks: Block[]): Block[] {
+function keepHeadingsWithNext(blocks: Block[], twoLines: number): Block[] {
   return blocks.map((block, i) => {
     const next = blocks[i + 1];
     if (block.headlineLevel === undefined || !next || next.pageBreak) return block;
-    const room = next.table ? 2 * KEEP_WITH_NEXT : next.unbreakable ? reservedHeight(next) : KEEP_WITH_NEXT;
+    const room = next.table ? 2 * twoLines : next.unbreakable ? reservedHeight(next, twoLines) : twoLines;
     next.margin = [next.margin[0], next.margin[1] - room, next.margin[2], next.margin[3]];
     return {
       stack: [block, { text: '', fontSize: 0.1, margin: [0, room, 0, 0] }],
@@ -403,9 +422,9 @@ function keepHeadingsWithNext(blocks: Block[]): Block[] {
 }
 
 /** Height a figure needs: its image, plus a line for the caption. */
-function reservedHeight(figure: Block): number {
+function reservedHeight(figure: Block, caption: number): number {
   const image = (figure.stack as { height?: number }[])[0];
-  return Math.min((image.height ?? 0) + KEEP_WITH_NEXT, MAX_IMAGE_HEIGHT);
+  return Math.min((image.height ?? 0) + caption, MAX_IMAGE_HEIGHT);
 }
 
 /** Removes the gap below the last block, which would double the frame's padding. */

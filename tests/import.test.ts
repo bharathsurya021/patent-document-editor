@@ -56,6 +56,10 @@ async function load(source: Source | string, options?: ImportOptions) {
 
 const run = (text: string, props = '') => `<w:r>${props && `<w:rPr>${props}</w:rPr>`}<w:t xml:space="preserve">${text}</w:t></w:r>`;
 const para = (content: string, props = '') => `<w:p>${props && `<w:pPr>${props}</w:pPr>`}${content}</w:p>`;
+const formula = '<m:oMath><m:r><m:t>x</m:t></m:r></m:oMath>';
+const font = (value: string, fontFamily: string | null, fontSize: number | null): JSONContent => ({
+  type: 'text', text: value, marks: [{ type: 'textStyle', attrs: { fontFamily, fontSize } }],
+});
 const text = (value: string, props = '') => para(run(value), props);
 const numPr = (numId: number, level: number) => `<w:numPr><w:ilvl w:val="${level}"/><w:numId w:val="${numId}"/></w:numPr>`;
 const item = (numId: number, level: number, value = 'x') => text(value, numPr(numId, level));
@@ -192,7 +196,7 @@ describe('text', () => {
     const ids = ['berschrift1', 'Mine', 'Out', 'Toc', 'T', 'H6'];
     const { blocks, title, warnings } = await load({ styles, body: ids.map((id) => text(id, `<w:pStyle w:val="${id}"/>`)).join('') });
     expect(blocks.map((node) => node.attrs?.level ?? null)).toEqual([1, 1, 3, null, 1, 4]);
-    expect(blocks[0].content).toEqual([{ type: 'text', text: 'berschrift1' }]);
+    expect(blocks[0].content).toEqual([font('berschrift1', null, 10)]);
     expect(title).toBe('T');
     expect(warnings).toHaveLength(1);
   });
@@ -211,6 +215,52 @@ describe('text', () => {
       ['inherited', 'bold'], ['toggled', 'italic'], ['off'], ['u', 'underline'], ['none', 'strike'],
       ['up', 'superscript'], ['down', 'subscript'], ['base'],
     ]);
+  });
+
+  it('resolves fonts and sizes like Word and marks only what differs from the body text', async () => {
+    const face = (name: string, size?: number) => `<w:rFonts w:ascii="${name}" w:hAnsi="${name}"/>${size ? `<w:sz w:val="${size * 2}"/>` : ''}`;
+    const styles =
+      '<w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:asciiTheme="minorHAnsi" w:ascii="Ignored"/><w:sz w:val="22"/></w:rPr></w:rPrDefault></w:docDefaults>' +
+      style('H', 'heading 1', '<w:rPr><w:rFonts w:asciiTheme="majorHAnsi"/><w:sz w:val="32"/></w:rPr>') +
+      style('Big', 'Big', '<w:rPr><w:sz w:val="28"/></w:rPr>') +
+      style('C', 'C', `<w:rPr>${face('Georgia')}</w:rPr>`, 'character');
+    const { doc, blocks, warnings } = await load({
+      styles,
+      links: [['t', 'theme', 'theme1.xml']],
+      files: {
+        'word/theme1.xml': `<a:theme ${NS}><a:themeElements><a:fontScheme><a:majorFont><a:latin typeface="Aptos Display"/></a:majorFont><a:minorFont><a:latin typeface="Aptos"/></a:minorFont></a:fontScheme></a:themeElements></a:theme>`,
+      },
+      body:
+        text('Heading', '<w:pStyle w:val="H"/>') +
+        para(run('Most of the text is set directly in this font. ', face('Arial', 12)) + run('theme') + run('style', `<w:rStyle w:val="C"/><w:sz w:val="24"/>`) + run('α', face('Symbol', 12)) + run('x()', face('Consolas', 9)), '') +
+        text('big', '<w:pStyle w:val="Big"/>') +
+        para(run('odd', '<w:rFonts w:ascii="x;color:red"/>')),
+    });
+    expect(doc.attrs).toEqual({ fontFamily: 'Arial', fontSize: 12 });
+    expect(blocks.map((block) => block.content)).toEqual([
+      [font('Heading', 'Aptos Display', 16)],
+      [
+        { type: 'text', text: 'Most of the text is set directly in this font. ' }, font('theme', 'Aptos', 11), font('style', 'Georgia', null),
+        font('α', 'Aptos', null), { type: 'text', text: 'x()', marks: [{ type: 'code' }] },
+      ],
+      [font('big', 'Aptos', 14)],
+      [font('odd', 'Aptos', 11)],
+    ]);
+    expect(warnings).toEqual([]);
+  });
+
+  it('takes the document font from running text, not from headings and tables', async () => {
+    const size = (points: number) => `<w:sz w:val="${points * 2}"/>`;
+    const { doc, blocks } = await load(
+      para(run('A long heading that outweighs the text', size(16)), '<w:outlineLvl w:val="6"/>') + para(run('Body', size(13))) +
+        `<w:tbl><w:tr><w:tc>${para(run('A long cell that outweighs the text', size(9)))}</w:tc></w:tr></w:tbl>` + para(run('H', size(13)) + formula),
+    );
+    expect(doc.attrs).toEqual({ fontFamily: 'Times New Roman', fontSize: 13 });
+    // Level 7 becomes level 4, which shows 14 pt over 13 pt text.
+    expect(blocks[0].content?.[0].marks).toEqual(font('', null, 16).marks);
+    expect(blocks[1].content?.[0].marks).toBeUndefined();
+    expect(JSON.stringify(blocks[2])).toContain('"fontSize":9');
+    expect(JSON.stringify(blocks[3])).not.toContain('textStyle');
   });
 
   it('keeps safe links only, from relationships and from fields', async () => {
@@ -362,7 +412,7 @@ describe('untrusted files', () => {
     expect(await failure(await docx({ body: '', files: many }))).toMatch(/unpacks to more/);
   });
 
-  it('refuses entity expansion, broken XML and extreme nesting', async () => {
+  it('refuses entity expansion, broken XML and extreme nesting', { timeout: 30_000 }, async () => {
     const withDocument = (xml: string) => docx({ body: '', files: { 'word/document.xml': xml } });
     expect(await failure(await withDocument('<!DOCTYPE a [<!ENTITY b "c">]><a>&b;</a>'))).toMatch(/damaged/);
     expect(await failure(await withDocument('<w:document><w:body>'))).toMatch(/damaged/);

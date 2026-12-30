@@ -4,9 +4,12 @@
  * tells where the spacers ended up; the second draws the formulas over them.
  */
 import type { MathSvg } from '../math/tex';
-import { BODY_FONT, type Fonts } from './fonts';
+import { FALLBACK_FONT, type Fonts } from './fonts';
 
-/** Ascent and descent of Roboto, in em. */
+/**
+ * Ascent and descent of Roboto, in em. Spacers are always set in it. Fonts share
+ * a line by their baselines, so the font of the text around a spacer is irrelevant.
+ */
 const ASCENT = 0.927734375;
 const DESCENT = 0.244140625;
 
@@ -57,12 +60,12 @@ export class Overlays {
     return {
       text: '\u00A0',
       overlay: this.placed.length - 1,
-      font: BODY_FONT,
+      font: FALLBACK_FONT,
       bold: false,
       italics: false,
       fontSize,
       lineHeight: (ascent + descent) / fontSize,
-      characterSpacing: width - this.fonts.widthOf('\u00A0', fontSize),
+      characterSpacing: width - this.fonts.spaceWidth(fontSize),
       preserveLeadingSpaces: true,
       preserveTrailingSpaces: true,
       decoration: '',

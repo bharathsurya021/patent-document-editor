@@ -1,9 +1,10 @@
 'use client';
 
 import { AlertCircle, Check, CircleDashed, Download, FileText, LoaderCircle, Sparkles } from 'lucide-react';
-import type { ReactNode } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import type { ExportFormat, SaveStatus } from '../../types';
 import { Button, Menu } from '../ui';
+import { TitleField } from './TitleField';
 
 const SAVE_STATE: Record<Exclude<SaveStatus, 'idle'>, { label: string; icon: ReactNode }> = {
   dirty: { label: 'Unsaved changes', icon: <CircleDashed /> },
@@ -14,6 +15,9 @@ const SAVE_STATE: Record<Exclude<SaveStatus, 'idle'>, { label: string; icon: Rea
 
 export interface HeaderProps {
   title: string;
+  /** Omit to show the name without letting users change it. */
+  onTitleChange?: (title: string) => void;
+  titleRef: RefObject<HTMLInputElement | null>;
   saveStatus: SaveStatus;
   saveError: string | null;
   onSave?: () => void;
@@ -24,7 +28,19 @@ export interface HeaderProps {
   menuBar: ReactNode;
 }
 
-export function Header({ title, saveStatus, saveError, onSave, exportFormats, exporting, onExport, panel, menuBar }: HeaderProps) {
+export function Header({
+  title,
+  onTitleChange,
+  titleRef,
+  saveStatus,
+  saveError,
+  onSave,
+  exportFormats,
+  exporting,
+  onExport,
+  panel,
+  menuBar,
+}: HeaderProps) {
   const state = saveStatus === 'idle' ? null : SAVE_STATE[saveStatus];
   return (
     <header className="aie-header">
@@ -33,9 +49,13 @@ export function Header({ title, saveStatus, saveError, onSave, exportFormats, ex
       </span>
       <div className="aie-header__main">
       <div className="aie-header__line">
-      <h1 className="aie-header__title" title={title}>
-        {title}
-      </h1>
+      {onTitleChange ? (
+        <TitleField title={title} onChange={onTitleChange} inputRef={titleRef} />
+      ) : (
+        <h1 className="aie-header__title" title={title}>
+          {title}
+        </h1>
+      )}
       <p className={`aie-save aie-save--${saveStatus}`} role="status">
         {state?.icon}
         {state?.label}

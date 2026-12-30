@@ -24,6 +24,7 @@ import { AltTextDialog } from '../dialogs/AltTextDialog';
 import type { DialogRequest } from '../dialogs/Dialogs';
 import { Menu } from '../ui/Menu';
 import { FigureControls, TableControls, type RunCommand } from './ContextControls';
+import { FontControls } from './FontControls';
 import { align, ALIGNMENTS, BLOCK_STYLE_LABELS, blockStyleItems, numberingItems } from './menus';
 import { ToolButton } from './ToolButton';
 import { readToolbarState } from './toolbarState';
@@ -94,6 +95,12 @@ export function Toolbar({ editor, features, disabled, onOpenDialog }: ToolbarPro
                 items={styleItems}
                 disabled={disabled}
               />
+            </Group>
+          )}
+
+          {features.fonts && (
+            <Group name="Font">
+              <FontControls editor={editor} state={state} disabled={disabled} />
             </Group>
           )}
 

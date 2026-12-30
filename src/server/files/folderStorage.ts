@@ -21,6 +21,7 @@ export function folderStorage(root: string): FileStorage {
         throw error;
       }
     },
+    delete: (key) => rm(join(root, key), { force: true }),
   };
 }
 

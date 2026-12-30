@@ -25,8 +25,13 @@ Starting it also creates or updates the tables. Open the address and create an a
 The application lists your documents, saves while you type, keeps earlier versions and lets you
 restore deleted documents. Each person sees only their own; sharing is not included yet.
 
-- **Where things are:** accounts, documents and versions are in Postgres. Pictures are in S3, or in
-  `DOCUMENTS_DIR` while `S3_BUCKET` is empty. A backup needs both.
+- **Where things are:** Postgres has the accounts and, for every document and version, its name,
+  dates and the path of its text. The texts and pictures are files in S3, or in `DOCUMENTS_DIR`
+  while `S3_BUCKET` is empty. A backup needs both.
+- **Permissions of the S3 key:** `PutObject`, `GetObject` and `DeleteObject` for `<prefix>/images/*`
+  and `<prefix>/documents/*`. Every save stores a new file and then deletes the one it replaces.
+- **Do not change `S3_BUCKET`, `S3_PREFIX` or `DOCUMENTS_DIR` alone** once there are documents. Copy
+  the files to the new place first, because the paths in the database stay the same.
 - **Word copies in S3:** with a bucket set, each named version is also stored there as a Word file, under
   `documents/<account>/<document>/`. The application never reads or deletes these copies.
 - **Development and production in one bucket:** `S3_PREFIX` starts every path, as in

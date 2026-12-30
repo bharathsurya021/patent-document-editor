@@ -5,6 +5,7 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { folderStorage } from '@/server/files/folderStorage';
 import { s3Storage } from '@/server/files/s3Storage';
 
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0, 255, 13, 10]);
@@ -97,6 +98,10 @@ describe('pictures in S3', () => {
         stored.set(path, { bytes: Buffer.concat(chunks), type: headers['content-type'] });
         return response.end();
       }
+      if (method === 'DELETE') {
+        stored.delete(path);
+        return response.writeHead(204).end();
+      }
       const found = stored.get(path);
       if (!found) return refuse(404, 'NoSuchKey');
       return response.writeHead(200, { 'content-type': found.type }).end(found.bytes);
@@ -128,6 +133,16 @@ describe('pictures in S3', () => {
     expect(requests[1].method).toBe('GET');
     expect(requests[1].url?.split('?')[0]).toBe(path);
     expect(await readdir(root)).toEqual([]);
+  });
+
+  it.each(['S3', 'a folder'])('deletes a file in %s, also when it is already gone', async (place) => {
+    const settings = { bucket: 'bucket', prefix: 'dev', region: 'x', endpoint: env.S3_ENDPOINT };
+    const credentials = { accessKeyId: KEY_ID, secretAccessKey: SECRET };
+    const storage = place === 'S3' ? s3Storage({ ...settings, credentials }) : folderStorage(root);
+    await storage.put('documents/a.json', PNG, 'application/json');
+    await storage.delete('documents/a.json');
+    expect(await storage.get('documents/a.json')).toBeNull();
+    await storage.delete('documents/a.json');
   });
 
   it('stores a large picture unchanged', async () => {

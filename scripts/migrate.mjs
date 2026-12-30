@@ -2,6 +2,7 @@
 import { readdir, readFile } from 'node:fs/promises';
 import nextEnv from '@next/env';
 import pg from 'pg';
+import { fileStorage } from './storage.mjs';
 
 const FOLDER = new URL('../migrations/', import.meta.url);
 /** Any fixed number: keeps two servers that start together from migrating at once. */
@@ -25,11 +26,11 @@ async function migrate(connectionString) {
     await client.query('select pg_advisory_lock($1)', [LOCK]);
     await client.query('create table if not exists migrations (name text primary key, applied_at timestamptz not null default now())');
     const done = new Set((await client.query('select name from migrations')).rows.map(({ name }) => name));
-    for (const name of (await readdir(FOLDER)).filter((file) => file.endsWith('.sql')).sort()) {
+    for (const name of (await readdir(FOLDER)).filter((file) => /\.(sql|mjs)$/.test(file)).sort()) {
       if (done.has(name)) continue;
-      const sql = await readFile(new URL(name, FOLDER), 'utf8');
       await client.query('begin');
-      await client.query(sql);
+      if (name.endsWith('.sql')) await client.query(await readFile(new URL(name, FOLDER), 'utf8'));
+      else await (await import(new URL(name, FOLDER).href)).up(client, fileStorage);
       await client.query('insert into migrations (name) values ($1)', [name]);
       await client.query('commit');
       console.log(`Database: applied ${name}`);

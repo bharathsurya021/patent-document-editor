@@ -5,11 +5,11 @@
  */
 import { createHash, randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
-import { dirname, join, resolve } from 'node:path';
-import { PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import { readdir, readFile } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
 import nextEnv from '@next/env';
 import pg from 'pg';
+import { appFolder, fileStorage } from './storage.mjs';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 /** For example `20261230T201530123Z-auto.json`. A conflict adds its browser tab. */
@@ -27,13 +27,12 @@ const PICTURE_TYPES = {
 };
 
 nextEnv.loadEnvConfig(process.cwd(), process.env.NODE_ENV !== 'production', { info() {}, error: console.error });
-const appFolder = resolve(setting('DOCUMENTS_DIR') ?? 'data');
 
 try {
   const [email, folder] = process.argv.slice(2);
   if (!email) throw new Error('Name the account: node scripts/import-files.mjs person@example.com [folder]');
   if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is not set. Add it to .env, see .env.example.');
-  await importFolder(email, folder ? resolve(folder) : appFolder);
+  await importFolder(email, folder ? resolve(folder) : appFolder());
 } catch (error) {
   // Connection errors to several addresses have no message of their own.
   console.error(`The import stopped: ${error.message || error.errors?.[0]?.message || error.code}`);
@@ -43,13 +42,13 @@ try {
 async function importFolder(email, folder) {
   if (!existsSync(folder)) throw new Error(`There is no folder ${folder}.`);
   // First, so that wrong settings stop the import before it begins.
-  const storePicture = pictureStorage();
+  const storage = fileStorage();
   const client = new pg.Client({ connectionString: process.env.DATABASE_URL });
   await client.connect();
   try {
     const userId = await findUser(client, email);
-    const documents = await importDocuments(client, userId, join(folder, 'documents'));
-    const pictures = await importPictures(storePicture, userId, join(folder, 'images'));
+    const documents = await importDocuments(client, storage, userId, join(folder, 'documents'));
+    const pictures = await importPictures(storage, userId, join(folder, 'images'));
     console.log(
       `Imported ${documents.imported} documents and ${pictures.imported} pictures from ${folder} for ${email}. ` +
         `Skipped ${documents.skipped} documents that were already there. Damaged files: ${documents.damaged + pictures.damaged}.`,
@@ -65,7 +64,7 @@ async function findUser(client, email) {
   return rows[0].id;
 }
 
-async function importDocuments(client, userId, folder) {
+async function importDocuments(client, storage, userId, folder) {
   const count = { imported: 0, skipped: 0, damaged: 0 };
   for (const id of (await names(folder)).filter((name) => UUID.test(name))) {
     let document;
@@ -78,7 +77,7 @@ async function importDocuments(client, userId, folder) {
     const versions = await readVersions(join(folder, id, 'versions'), count);
     await client.query('begin');
     try {
-      const isNew = await insertDocument(client, userId, document, versions);
+      const isNew = await insertDocument(client, storage, userId, document, versions);
       await client.query('commit');
       count[isNew ? 'imported' : 'skipped'] += 1;
       if (!isNew) console.log(`Skipped "${document.title}" (${id}): ${await whereItIs(client, userId, id)}.`);
@@ -91,22 +90,29 @@ async function importDocuments(client, userId, folder) {
   return count;
 }
 
-async function insertDocument(client, userId, { id, title, revision, snapshot, createdAt, updatedAt, deletedAt }, versions) {
+async function insertDocument(client, storage, userId, { id, title, revision, snapshot, createdAt, updatedAt, deletedAt }, versions) {
+  const newPath = () => `documents/${userId}/${id}/text/${randomUUID()}.json`;
+  const path = newPath();
   const { rows } = await client.query(
-    `insert into documents (id, owner_id, title, revision, snapshot, created_at, updated_at, deleted_at)
+    `insert into documents (id, owner_id, title, revision, text_path, created_at, updated_at, deleted_at)
      values ($1, $2, $3, $4, $5, $6, $7, $8) on conflict (id) do nothing returning id`,
-    [id, userId, title, revision, JSON.stringify(snapshot), createdAt, updatedAt, deletedAt],
+    [id, userId, title, revision, path, createdAt, updatedAt, deletedAt],
   );
   if (!rows[0]) return false;
-  for (const { kind, name, tab, savedAt, snapshot: text } of versions) {
+  await storage.put(path, text(snapshot), 'application/json');
+  for (const { kind, name, tab, savedAt, snapshot: versionText } of versions) {
+    const versionPath = newPath();
+    await storage.put(versionPath, text(versionText), 'application/json');
     await client.query(
-      `insert into document_versions (id, document_id, kind, name, tab, snapshot, saved_at)
+      `insert into document_versions (id, document_id, kind, name, tab, text_path, saved_at)
        values ($1, $2, $3, $4, $5, $6, $7)`,
-      [randomUUID(), id, kind, name, tab, JSON.stringify(text), savedAt],
+      [randomUUID(), id, kind, name, tab, versionPath, savedAt],
     );
   }
   return true;
 }
+
+const text = (snapshot) => Buffer.from(JSON.stringify(snapshot));
 
 async function whereItIs(client, userId, id) {
   const { rows } = await client.query('select owner_id from documents where id = $1', [id]);
@@ -149,7 +155,7 @@ async function readVersions(folder, count) {
 }
 
 /** Copies the pictures to where the app looks for those of this user. */
-async function importPictures(storePicture, userId, folder) {
+async function importPictures(storage, userId, folder) {
   const count = { imported: 0, damaged: 0 };
   for (const name of (await names(folder)).filter((file) => PICTURE_FILE.test(file))) {
     const [, hash, type] = PICTURE_FILE.exec(name);
@@ -158,50 +164,10 @@ async function importPictures(storePicture, userId, folder) {
       reportDamaged(count, join(folder, name), new Error('its content does not match its name'));
       continue;
     }
-    await storePicture(`images/${userId}/${name}`, bytes, PICTURE_TYPES[type]);
+    await storage.put(`images/${userId}/${name}`, bytes, PICTURE_TYPES[type]);
     count.imported += 1;
   }
   return count;
-}
-
-/** The same places and settings as in src/server/files/. */
-function pictureStorage() {
-  const Bucket = setting('S3_BUCKET');
-  if (!Bucket) {
-    return async (key, bytes) => {
-      const path = join(appFolder, key);
-      await mkdir(dirname(path), { recursive: true });
-      await writeFile(path, bytes);
-    };
-  }
-  const [prefix, region, endpoint] = [setting('S3_PREFIX'), setting('S3_REGION'), setting('S3_ENDPOINT')];
-  if (!prefix || !/^[A-Za-z0-9_-]+$/.test(prefix)) throw new Error('S3_PREFIX is missing or not valid, see .env.example.');
-  if (!region) throw new Error('S3_REGION is missing, see .env.example.');
-  const [accessKeyId, secretAccessKey] = [setting('S3_ACCESS_KEY_ID'), setting('S3_SECRET_ACCESS_KEY')];
-  if (!accessKeyId !== !secretAccessKey) throw new Error('Set both S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY, or neither.');
-  const client = new S3Client({
-    region,
-    endpoint,
-    forcePathStyle: endpoint !== undefined,
-    credentials: accessKeyId ? { accessKeyId, secretAccessKey } : undefined,
-    requestChecksumCalculation: 'WHEN_REQUIRED',
-  });
-  return async (key, bytes, ContentType) => {
-    try {
-      await client.send(new PutObjectCommand({ Bucket, Key: `${prefix}/${key}`, Body: bytes, ContentType }), {
-        abortSignal: AbortSignal.timeout(60_000),
-      });
-    } catch (error) {
-      // Not its message: S3 repeats the access key in some of them.
-      const reason = [error.name, error.code, error.$metadata?.httpStatusCode].filter(Boolean).join(' ');
-      throw new Error(`S3 could not store a picture: ${reason}. Run the import again to continue.`);
-    }
-  };
-}
-
-/** An unset value in a .env file arrives as an empty string. */
-function setting(name) {
-  return process.env[name]?.trim() || undefined;
 }
 
 function reportDamaged(count, path, error) {

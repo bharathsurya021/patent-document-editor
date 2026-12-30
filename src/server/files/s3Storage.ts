@@ -1,5 +1,5 @@
 import 'server-only';
-import { GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import type { FileStorage } from './storage';
 
 export interface S3Settings {
@@ -52,6 +52,13 @@ export function s3Storage(settings: S3Settings, timeout = TOTAL_TIMEOUT): FileSt
           return null;
         }
         throw new Error(`S3 could not read a file: ${reason(error)}`);
+      }
+    },
+    async delete(key) {
+      try {
+        await client.send(new DeleteObjectCommand(object(key)), { abortSignal: AbortSignal.timeout(timeout) });
+      } catch (error) {
+        throw new Error(`S3 could not delete a file: ${reason(error)}`);
       }
     },
   };

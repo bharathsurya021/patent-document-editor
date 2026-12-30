@@ -1,4 +1,4 @@
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EditorSnapshot } from '@/editor';
 import type { Database } from '@/server/db';
 import { titleFrom } from '@/server/documents/http';
@@ -8,6 +8,7 @@ import { DocumentStore } from '@/server/documents/store';
 import type { VersionKind, VersionSummary } from '@/server/documents/types';
 import { expired } from '@/server/documents/versions';
 import { memoryDatabase } from './stubs/database';
+import { memoryFiles } from './stubs/files';
 
 const MINUTE = 60_000;
 const TAB = '11111111-1111-4111-8111-111111111111';
@@ -18,9 +19,10 @@ const text = (...lines: string[]): EditorSnapshot => ({
 
 describe('DocumentStore', () => {
   let db: Database;
+  let storage: ReturnType<typeof memoryFiles>;
   let time: number;
   let store: DocumentStore;
-  const storeOf = (ownerId: string) => new DocumentStore(db, ownerId, () => new Date(time));
+  const storeOf = (ownerId: string) => new DocumentStore(db, storage, ownerId, () => new Date(time));
 
   // Starting it takes a second or more, so the tests share one.
   beforeAll(async () => {
@@ -31,8 +33,16 @@ describe('DocumentStore', () => {
     for (const id of ['ann', 'bob']) {
       await db.query('insert into "user" (id, name, email, "emailVerified") values ($1, $1, $2, true)', [id, `${id}@example.com`]);
     }
+    storage = memoryFiles();
     time = Date.parse('2026-01-01T10:00:00Z');
     store = storeOf('ann');
+  });
+  // After every test: each path in the database has its file, and no file is left over.
+  afterEach(async () => {
+    const { rows } = await db.query<{ text_path: string }>(
+      'select text_path from documents union all select text_path from document_versions',
+    );
+    expect([...storage.files.keys()].sort()).toEqual(rows.map(({ text_path }) => text_path).sort());
   });
 
   it('stores, renames and lists documents, newest first', async () => {
@@ -157,6 +167,45 @@ describe('DocumentStore', () => {
     expect(await store.read(id)).toMatchObject({ title: 'AB', snapshot: text('one\0') });
     expect(await store.save(id, text('two\0'), 1, TAB)).toEqual({ status: 'saved', revision: 2 });
     expect((await store.read(id))?.snapshot).toEqual(text('two\0'));
+  });
+
+  it('keeps the stored text when the new one cannot be written, or the database fails', async () => {
+    const { id } = await store.create('A', text('one'));
+    vi.spyOn(storage, 'put').mockRejectedValueOnce(new Error('S3 is down'));
+    await expect(store.save(id, text('two'), 1, TAB)).rejects.toThrow('S3 is down');
+    vi.spyOn(db, 'transaction').mockRejectedValueOnce(new Error('connection lost'));
+    await expect(store.save(id, text('two'), 1, TAB)).rejects.toThrow('connection lost');
+    expect(await store.read(id)).toMatchObject({ revision: 1, snapshot: text('one') });
+  });
+
+  it('saves although the replaced file cannot be deleted', async () => {
+    const { id } = await store.create('A', text('one'));
+    const [old] = storage.files.keys();
+    vi.spyOn(console, 'error').mockImplementationOnce(() => {});
+    vi.spyOn(storage, 'delete').mockRejectedValueOnce(new Error('not allowed'));
+    expect(await store.save(id, text('two'), 1, TAB)).toEqual({ status: 'saved', revision: 2 });
+    expect(console.error).toHaveBeenCalledWith(expect.stringContaining(old));
+    storage.files.delete(old);
+  });
+
+  it('reads again when a save replaces the file in between', async () => {
+    const { id } = await store.create('A', text('one'));
+    const get = storage.get;
+    vi.spyOn(storage, 'get').mockImplementationOnce(async (key) => {
+      await store.save(id, text('two'), 1, TAB);
+      return get(key);
+    });
+    expect(await store.read(id)).toMatchObject({ revision: 2, snapshot: text('two') });
+  });
+
+  it('says so when a text is missing, and does not save over it', async () => {
+    const { id } = await store.create('A', text('one'));
+    const [path] = storage.files.keys();
+    const bytes = storage.files.get(path)!;
+    storage.files.clear();
+    await expect(store.read(id)).rejects.toThrow('missing');
+    await expect(store.save(id, text('two'), 1, TAB)).rejects.toThrow('missing');
+    storage.files.set(path, bytes);
   });
 
   it('hides a document and its versions from other users', async () => {

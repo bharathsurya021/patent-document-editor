@@ -7,6 +7,8 @@ export interface FileStorage {
   put(key: string, bytes: Uint8Array, contentType: string): Promise<void>;
   /** Null when there is nothing under `key`. */
   get(key: string): Promise<Uint8Array | null>;
+  /** Does nothing when there is nothing under `key`. */
+  delete(key: string): Promise<void>;
 }
 
 let storage: FileStorage | undefined;

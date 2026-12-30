@@ -56,6 +56,7 @@ function styled(text: string, marks: Marks, link: string | null, context: Inline
     ...(marks.underline || link ? ['underline'] : []),
     ...(marks.strike ? ['lineThrough'] : []),
   ];
+  const script = scriptOf(marks);
   const style = {
     bold: marks.bold || context.bold,
     italics: marks.italic,
@@ -63,12 +64,22 @@ function styled(text: string, marks: Marks, link: string | null, context: Inline
     ...(decoration.length && { decoration }),
     ...(link && { link }),
     ...(marks.code && { background: COLORS.codeFill }),
+    ...(marks.superscript && { sup: true }),
+    ...(marks.subscript && { sub: true }),
   };
   return fonts.split(text, marks.code).map((piece) =>
     'symbol' in piece
-      ? overlays.spacer(piece.symbol, size, maxWidth, color)
+      ? overlays.spacer(piece.symbol, size * script.scale, maxWidth, color, size * script.raise)
       : { ...style, text: piece.text, font: piece.font, fontSize: piece.font === CODE_FONT ? size * 0.95 : size },
   );
+}
+
+/** Matches how pdfmake shrinks and shifts `sup` and `sub` text, for symbols drawn as vectors. */
+function scriptOf(marks: Marks): { scale: number; raise: number } {
+  const scale = 0.58;
+  if (marks.superscript) return { scale, raise: scale * 0.75 };
+  if (marks.subscript) return { scale, raise: scale * -0.35 };
+  return { scale: 1, raise: 0 };
 }
 
 function formula(node: Node, context: InlineContext): object {

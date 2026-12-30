@@ -959,6 +959,12 @@
   }
 }
 
+/* Raised and lowered text must not push lines apart. */
+.aie .ProseMirror :is(sup, sub) {
+  font-size: 0.65em;
+  line-height: 0;
+}
+
 /* Quote and code */
 
 .aie .ProseMirror blockquote {

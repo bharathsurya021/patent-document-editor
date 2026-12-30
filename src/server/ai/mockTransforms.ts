@@ -37,7 +37,7 @@ function isBalanced(text: string): boolean {
     count(/\*\*/g) % 2 === 0 &&
     count(/\*/g) % 2 === 0 &&
     count(/~~/g) % 2 === 0 &&
-    count(/<u>/g) === count(/<\/u>/g)
+    count(/<(u|sup|sub)>/g) === count(/<\/(u|sup|sub)>/g)
   );
 }
 
@@ -83,6 +83,6 @@ export function clarify(text: string): string {
 
 export function appendSentence(text: string, sentence: string): string {
   const trimmed = text.trimEnd();
-  const stop = trimmed && !/[.!?:](\*{1,3}|~~|<\/u>)*$/.test(trimmed) ? '.' : '';
+  const stop = trimmed && !/[.!?:](\*{1,3}|~~|<\/(u|sup|sub)>)*$/.test(trimmed) ? '.' : '';
   return `${trimmed}${stop} ${sentence}`.trimStart();
 }

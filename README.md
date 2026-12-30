@@ -148,7 +148,7 @@ still open.
 - Pasted HTML images are dropped unless they are inside a `<figure>`. Pasted or dropped image files
   go through `onImageUpload`.
 - Real-time collaboration is not included.
-- Word import replaces the open document. Superscripts and subscripts become normal text. See
+- Word import replaces the open document. See
   [`docs/import-limitations.md`](docs/import-limitations.md).
 - Export: see [`docs/export-limitations.md`](docs/export-limitations.md).
 
@@ -158,7 +158,7 @@ All runtime dependencies permit commercial use.
 
 | Package | Licence |
 |---|---|
-| Tiptap core, React, StarterKit, table, text-align, mathematics (`@tiptap/*`) | MIT |
+| Tiptap core, React, StarterKit, table, text-align, superscript, subscript, mathematics (`@tiptap/*`) | MIT |
 | Next.js, React, KaTeX, docx, pdfmake | MIT |
 | JSZip | MIT (dual-licensed with GPL-3.0; used under MIT) |
 | MathJax (`mathjax-full`), `@anthropic-ai/sdk`, `openai` | Apache-2.0 |

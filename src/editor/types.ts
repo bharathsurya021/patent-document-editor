@@ -21,7 +21,8 @@ export type AiContextScope = 'selection' | 'document' | 'none';
 /**
  * One text block (paragraph, heading, caption, code block...) sent as context.
  * `text` is the editor's inline markdown: **bold**, *italic*, <u>underline</u>,
- * ~~strike~~, `code`, [label](url), $latex$, and "\n" for a hard line break.
+ * ~~strike~~, <sup>superscript</sup>, <sub>subscript</sub>, `code`, [label](url),
+ * $latex$, and "\n" for a hard line break.
  * Block math is sent as type `blockMath` with `$$latex$$` text and is read-only.
  */
 export interface AiContextBlock {

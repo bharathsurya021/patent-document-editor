@@ -11,6 +11,8 @@ export interface Marks {
   italic: boolean;
   underline: boolean;
   strike: boolean;
+  superscript: boolean;
+  subscript: boolean;
   code: boolean;
   href: unknown;
 }
@@ -67,6 +69,8 @@ export function marksOf(node: Node): Marks {
     italic: has('italic'),
     underline: has('underline'),
     strike: has('strike'),
+    superscript: has('superscript'),
+    subscript: has('subscript'),
     code: has('code'),
     href: marks.find((mark) => mark.type === 'link')?.attrs?.href,
   };

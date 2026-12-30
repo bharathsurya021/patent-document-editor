@@ -210,7 +210,9 @@ export class InlineReader {
     if (isMarked('strike') || isMarked('dstrike')) marks.push({ type: 'strike' });
 
     const position = attr(child(props, 'vertAlign') ?? styles.runProperty(chain, 'vertAlign'), 'val');
-    if ((position === 'superscript' || position === 'subscript') && !isNoteMark(props?.parentElement)) warnings.add('scripts');
+    if ((position === 'superscript' || position === 'subscript') && !isNoteMark(props?.parentElement)) {
+      marks.push({ type: position });
+    }
     if (role !== 'code' && hasCustomLook(props)) warnings.add('formatting');
     return marks;
   }

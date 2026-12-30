@@ -25,7 +25,6 @@ skipped levels, style-linked lists and zero-padded formats such as `[0001]`.
 ## Text and layout
 
 - Fonts, sizes, colours and highlighting are dropped. Warns.
-- Superscript and subscript become normal text, so `10²` reads `102`. Warns.
 - Headings 5 to 9 become level 4 (warns). The Title style becomes level 1.
 - First-line indents, tab stops, line spacing, columns and page setup are dropped. Indentation is
   rounded to steps of half an inch.

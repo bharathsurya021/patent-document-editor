@@ -47,6 +47,7 @@ describe('round trip through our Word export', () => {
     await expectSame(
       h(1, 'One'), h(2, 'Two'), h(3, 'Three'), h(4, 'Four'),
       p('plain ', marked('bold', 'bold'), ' ', marked('both', 'bold', 'italic'), ' ', marked('u', 'underline'), marked('s', 'strike'), ' ', marked('code()', 'code')),
+      p('H', marked('2', 'subscript'), 'O 10', marked('−3', 'bold', 'superscript')),
       p('tab\tand', { type: 'hardBreak' }, 'break'),
       p({ type: 'text', text: 'link', marks: [{ type: 'link', attrs: { href: 'https://example.com/?a=1&b=2' } }] }),
       ...['left', 'center', 'right', 'justify'].map((textAlign) => ({ ...p('aligned'), attrs: { textAlign } })),

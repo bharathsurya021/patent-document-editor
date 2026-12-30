@@ -22,6 +22,8 @@ export function readToolbarState(editor: Editor) {
     italic: editor.isActive('italic'),
     underline: editor.isActive('underline'),
     strike: editor.isActive('strike'),
+    superscript: editor.isActive('superscript'),
+    subscript: editor.isActive('subscript'),
     code: editor.isActive('code'),
     link: editor.isActive('link'),
     list: innermostList(state),

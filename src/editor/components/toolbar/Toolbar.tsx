@@ -13,6 +13,8 @@ import {
   ListOrdered,
   Redo2,
   Strikethrough,
+  Subscript,
+  Superscript,
   Underline,
   Undo2,
 } from 'lucide-react';
@@ -127,6 +129,22 @@ export function Toolbar({ editor, features, disabled, onOpenDialog }: ToolbarPro
               active={state.strike}
               disabled={disabled}
               onClick={run((c) => c.toggleStrike())}
+            />
+            <ToolButton
+              label="Superscript"
+              shortcut="Mod+."
+              icon={<Superscript />}
+              active={state.superscript}
+              disabled={disabled}
+              onClick={run((c) => c.toggleSuperscript())}
+            />
+            <ToolButton
+              label="Subscript"
+              shortcut="Mod+,"
+              icon={<Subscript />}
+              active={state.subscript}
+              disabled={disabled}
+              onClick={run((c) => c.toggleSubscript())}
             />
             {features.code && (
               <ToolButton

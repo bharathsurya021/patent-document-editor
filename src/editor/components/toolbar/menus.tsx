@@ -229,6 +229,8 @@ export function formatItems(context: MenuContext): MenuItem[] {
     { id: 'italic', label: 'Italic', shortcut: 'Mod+I', onSelect: act((c) => c.toggleItalic()) },
     { id: 'underline', label: 'Underline', shortcut: 'Mod+U', onSelect: act((c) => c.toggleUnderline()) },
     { id: 'strike', label: 'Strikethrough', shortcut: 'Mod+Shift+S', onSelect: act((c) => c.toggleStrike()) },
+    { id: 'superscript', label: 'Superscript', shortcut: 'Mod+.', onSelect: act((c) => c.toggleSuperscript()) },
+    { id: 'subscript', label: 'Subscript', shortcut: 'Mod+,', onSelect: act((c) => c.toggleSubscript()) },
   ];
   const indentation: MenuItem[] = [
     {
@@ -272,7 +274,15 @@ export function formatItems(context: MenuContext): MenuItem[] {
       label: 'Clear formatting',
       separatorBefore: true,
       onSelect: act((c) =>
-        c.unsetBold().unsetItalic().unsetUnderline().unsetStrike().unsetCode().unsetTextAlign(),
+        c
+          .unsetBold()
+          .unsetItalic()
+          .unsetUnderline()
+          .unsetStrike()
+          .unsetSuperscript()
+          .unsetSubscript()
+          .unsetCode()
+          .unsetTextAlign(),
       ),
     },
   ];

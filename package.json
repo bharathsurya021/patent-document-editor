@@ -16,6 +16,8 @@
     "@anthropic-ai/sdk": "^1.25.0",
     "@tiptap/core": "^3.35.3",
     "@tiptap/extension-mathematics": "^3.35.3",
+    "@tiptap/extension-subscript": "^3.35.3",
+    "@tiptap/extension-superscript": "^3.35.3",
     "@tiptap/extension-table": "^3.35.3",
     "@tiptap/extension-text-align": "^3.35.3",
     "@tiptap/extensions": "^3.35.3",

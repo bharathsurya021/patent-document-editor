@@ -105,6 +105,8 @@ describe('DOCX export', () => {
       { type: 'heading', attrs: { level: 2 }, content: [text('Head')] },
       paragraph(
         text('styled', { type: 'bold' }, { type: 'italic' }, { type: 'underline' }, { type: 'strike' }),
+        text('up', { type: 'superscript' }),
+        text('down', { type: 'subscript' }),
         text('good', { type: 'link', attrs: { href: 'https://example.com/?a=1&b=2' } }),
         text('bad', { type: 'link', attrs: { href: 'JavaScript:alert(1)' } }),
       ),
@@ -112,6 +114,8 @@ describe('DOCX export', () => {
     expect(document).toContain('<w:pStyle w:val="Heading2"/>');
     const run = /<w:r><w:rPr>((?:(?!<\/w:rPr>).)*)<\/w:rPr><w:t[^>]*>styled/.exec(document)?.[1] ?? '';
     for (const tag of ['<w:b/>', '<w:i/>', '<w:strike/>', '<w:u ']) expect(run).toContain(tag);
+    expect(document).toMatch(/<w:vertAlign w:val="superscript"\/><\/w:rPr><w:t[^>]*>up</);
+    expect(document).toMatch(/<w:vertAlign w:val="subscript"\/><\/w:rPr><w:t[^>]*>down</);
     expect(links).toContain('https://example.com/?a=1&amp;b=2');
     expect(links.toLowerCase()).not.toContain('javascript');
     expect(document).toContain('bad');

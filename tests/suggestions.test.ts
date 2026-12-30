@@ -52,6 +52,7 @@ describe('inline markdown', () => {
     ['nested end', [t('a ', 'bold'), t('b', 'bold', 'italic')]],
     ['nested start', [t('b', 'bold', 'italic'), t(' c', 'bold')]],
     ['underline and strike', [t('u', 'underline'), t('s', 'strike')]],
+    ['scripts', [t('H'), t('2', 'subscript'), t('O at 10'), t('−3', 'bold', 'superscript'), t(' m')]],
   ];
   it.each(cases)('round-trips %s', (_name, content) => {
     create(p(...content));
@@ -64,6 +65,7 @@ describe('inline markdown', () => {
     const text = (s: string) => parseInline(s, editor.schema);
     expect(text('a * b ** c').textBetween(0, 10)).toBe('a * b ** c');
     expect(text('$5 and $10').toJSON()).toEqual([t('$5 and $10')]);
+    expect(text('a <sup> b').toJSON()).toEqual([t('a <sup> b')]);
     expect(text('[x](javascript:alert)').toJSON()).toEqual([t('x')]);
   });
 });

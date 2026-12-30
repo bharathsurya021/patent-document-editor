@@ -28,7 +28,8 @@ Hosts store this JSON as is. The shapes below are the persistence and export con
 
 ## Marks
 
-`bold`, `italic`, `underline`, `strike`, `code`, and `link` (`href`).
+`bold`, `italic`, `underline`, `strike`, `superscript`, `subscript`, `code`, and `link` (`href`).
+`superscript` and `subscript` exclude each other.
 
 ## Numbering
 

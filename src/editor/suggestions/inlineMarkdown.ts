@@ -9,7 +9,7 @@ import { isSafeLink } from '../urls';
 const SPECIAL = /[\\*~`$[\]<]/g;
 
 // Outermost first, so that overlapping marks always nest the same way.
-const MARK_ORDER = ['link', 'bold', 'italic', 'underline', 'strike', 'code'];
+const MARK_ORDER = ['link', 'bold', 'italic', 'underline', 'strike', 'superscript', 'subscript', 'code'];
 
 const DELIMITERS: Record<string, { open: string; close: (mark: Mark) => string }> = {
   link: { open: '[', close: (mark) => `](${mark.attrs.href})` },
@@ -17,6 +17,8 @@ const DELIMITERS: Record<string, { open: string; close: (mark: Mark) => string }
   italic: { open: '*', close: () => '*' },
   underline: { open: '<u>', close: () => '</u>' },
   strike: { open: '~~', close: () => '~~' },
+  superscript: { open: '<sup>', close: () => '</sup>' },
+  subscript: { open: '<sub>', close: () => '</sub>' },
   code: { open: '`', close: () => '`' },
 };
 
@@ -163,6 +165,8 @@ const EMPHASIS = [
   { open: '**', close: '**', mark: 'bold' },
   { open: '~~', close: '~~', mark: 'strike' },
   { open: '<u>', close: '</u>', mark: 'underline' },
+  { open: '<sup>', close: '</sup>', mark: 'superscript' },
+  { open: '<sub>', close: '</sub>', mark: 'subscript' },
   { open: '*', close: '*', mark: 'italic' },
 ];
 

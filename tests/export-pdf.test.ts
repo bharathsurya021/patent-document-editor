@@ -101,6 +101,8 @@ describe('PDF export', () => {
       paragraph(
         text('styled', { type: 'bold' }, { type: 'italic' }, { type: 'underline' }, { type: 'strike' }),
         text('code', { type: 'code' }),
+        text('up', { type: 'superscript' }),
+        text('down', { type: 'subscript' }),
         text('good', link('https://example.com')),
         text('bad', link('javascript:alert(1)')),
       ),
@@ -108,6 +110,8 @@ describe('PDF export', () => {
     expect(fragment(definition, 'styled')).toMatchObject({
       bold: true, italics: true, decoration: ['underline', 'lineThrough'],
     });
+    expect(fragment(definition, 'up')).toMatchObject({ sup: true });
+    expect(fragment(definition, 'down')).toMatchObject({ sub: true });
     expect(fragment(definition, 'code')).toMatchObject({ font: 'Courier' });
     expect(fragment(definition, 'good')).toMatchObject({ link: 'https://example.com/' });
     expect(fragment(definition, 'bad')).not.toHaveProperty('link');

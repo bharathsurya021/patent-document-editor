@@ -60,6 +60,8 @@ function textRun(text: string, marks: Marks, bold: boolean, isLink: boolean): Te
     bold: marks.bold || bold || undefined,
     italics: marks.italic || undefined,
     strike: marks.strike || undefined,
+    superScript: marks.superscript || undefined,
+    subScript: marks.subscript || undefined,
     underline: marks.underline ? {} : undefined,
     ...(marks.code && {
       font: CODE_FONT,

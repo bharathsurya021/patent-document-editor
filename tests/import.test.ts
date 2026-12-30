@@ -201,12 +201,15 @@ describe('text', () => {
     const styles = style('P', 'P', '<w:rPr><w:b/></w:rPr>') + style('C', 'C', '<w:rPr><w:b/><w:i/></w:rPr>', 'character');
     const body = para(
       run('inherited') + run('toggled', '<w:rStyle w:val="C"/>') + run('off', '<w:b w:val="0"/>') + run('u', '<w:b w:val="false"/><w:u w:val="single"/>') +
-        run('none', '<w:b w:val="0"/><w:u w:val="none"/><w:strike/>'),
+        run('none', '<w:b w:val="0"/><w:u w:val="none"/><w:strike/>') +
+        run('up', '<w:b w:val="0"/><w:vertAlign w:val="superscript"/>') + run('down', '<w:b w:val="0"/><w:vertAlign w:val="subscript"/>') +
+        run('base', '<w:b w:val="0"/><w:vertAlign w:val="baseline"/>'),
       '<w:pStyle w:val="P"/>',
     );
     const { blocks } = await load({ styles, body });
     expect(blocks[0].content?.map((node) => [node.text, ...(node.marks ?? []).map((mark) => mark.type)])).toEqual([
       ['inherited', 'bold'], ['toggled', 'italic'], ['off'], ['u', 'underline'], ['none', 'strike'],
+      ['up', 'superscript'], ['down', 'subscript'], ['base'],
     ]);
   });
 

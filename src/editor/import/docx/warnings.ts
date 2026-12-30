@@ -14,7 +14,6 @@ const MESSAGES = {
   textBoxes: 'Text boxes were imported as ordinary paragraphs.',
   fields: 'Automatic fields, such as cross-references, dates and tables of contents, were imported as plain text and will not update.',
   formatting: 'Fonts, text sizes, colours and highlighting were not kept.',
-  scripts: 'Superscript and subscript text was imported as normal text. Check values such as "10²".',
   hidden: 'Hidden text was not imported.',
   unsafeLinks: 'Some links were removed because only web, email and phone links are supported. Their text was kept.',
   internalLinks: 'Links to places inside the document were changed to plain text.',

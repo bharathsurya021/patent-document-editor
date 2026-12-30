@@ -1,5 +1,7 @@
 import type { Extensions } from '@tiptap/core';
 import { BlockMath, InlineMath } from '@tiptap/extension-mathematics';
+import { Subscript } from '@tiptap/extension-subscript';
+import { Superscript } from '@tiptap/extension-superscript';
 import { TableKit } from '@tiptap/extension-table';
 import { TextAlign } from '@tiptap/extension-text-align';
 import { Placeholder } from '@tiptap/extensions';
@@ -14,6 +16,9 @@ export interface ExtensionOptions {
   onEditMath?: (math: { pos: number; latex: string; display: boolean }) => void;
   onSuggestionEvent?: (event: EngineEvent) => void;
 }
+
+/** Text is raised or lowered, never both: setting one replaces the other. */
+const scripts = { excludes: 'superscript subscript' };
 
 const katexOptions = { throwOnError: false, strict: 'ignore', trust: false } as const;
 
@@ -35,6 +40,8 @@ export function createExtensions({ placeholder, onEditMath, onSuggestionEvent }:
         HTMLAttributes: { rel: 'noopener noreferrer nofollow', target: '_blank' },
       },
     }),
+    Superscript.extend(scripts),
+    Subscript.extend(scripts),
     NumberedList,
     BlockIndent,
     TextAlign.configure({ types: ['heading', 'paragraph'] }),

@@ -15,6 +15,8 @@ interface Placed {
   /** pt per em. */
   scale: number;
   color: string;
+  /** pt above the baseline. */
+  raise: number;
 }
 
 /** What a finished pdfmake layout exposes; not public API, hence checked below. */
@@ -42,9 +44,9 @@ export class Overlays {
   }
 
   /** A text fragment that reserves room for the drawing. */
-  spacer(drawing: MathSvg, size: number, maxWidth: number, color: string): object {
+  spacer(drawing: MathSvg, size: number, maxWidth: number, color: string, raise = 0): object {
     const scale = Math.min(size, maxWidth / drawing.width);
-    this.placed.push({ drawing, scale, color });
+    this.placed.push({ drawing, scale, color, raise });
 
     // Text in a line box of height H has its baseline at H/2 + size * (A - D) / 2.
     // Solving for the font size gives a spacer with the ascent the drawing needs.
@@ -78,11 +80,11 @@ export class Overlays {
         .flatMap(({ item: line }) =>
           line.inlines.flatMap((inline) => {
             if (inline.overlay === undefined) return [];
-            const { drawing, scale, color } = this.placed[inline.overlay];
+            const { drawing, scale, color, raise } = this.placed[inline.overlay];
             const baseline = line.y + line.getAscenderHeight();
             return {
               ...svgNode(drawing, scale, color),
-              absolutePosition: { x: line.x + inline.x, y: baseline - drawing.ascent * scale },
+              absolutePosition: { x: line.x + inline.x, y: baseline - raise - drawing.ascent * scale },
             };
           }),
         ),

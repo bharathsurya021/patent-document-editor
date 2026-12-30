@@ -50,9 +50,9 @@ export async function readJson(request: Request): Promise<Record<string, unknown
   throw new RequestError(400, 'The request is not valid.');
 }
 
-export function titleFrom(value: unknown): string {
+export function titleFrom(value: unknown, missing = 'A document needs a name.'): string {
   const title = typeof value === 'string' ? value.trim().slice(0, MAX_TITLE) : '';
-  if (!title) throw new RequestError(400, 'A document needs a name.');
+  if (!title) throw new RequestError(400, missing);
   return title;
 }
 

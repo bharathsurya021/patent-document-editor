@@ -23,7 +23,8 @@ you type, keeps earlier versions and lets you restore deleted documents.
   them up, copy that folder. Git ignores `data/`.
 - **Versions:** the text is kept about every ten minutes while you edit, before most of it is
   replaced, and before a restore. All versions stay for a day, then one an hour for a week, then
-  one a day. The version page previews accepted text; restoring also brings back that version's suggestions.
+  one a day. **File → Save version…** keeps the current text under a name; those are never removed
+  automatically. The version page previews accepted text; restoring also brings back that version's suggestions.
 - **Two tabs:** if a document was changed in another tab, the save is refused and your text is kept
   in Version history.
 - **Not for deployment:** there is no sign-in. The server listens on this computer only and refuses
@@ -111,6 +112,7 @@ A complete working host is in
 | `title`, `onTitleChange(title)` | Document name, also used for exported files. Without the callback it cannot be edited. Importing a Word file reports its file name |
 | `onChange(snapshot)` | Called about 250 ms after edits and review actions |
 | `onSave(snapshot)`, `autosaveDelay` | Persistence. "Saved" appears only after the promise resolves |
+| `onSaveVersion(name, snapshot)` | Adds File → Save version…. Keep the snapshot under that name |
 | `saveStatus` | Overrides the displayed save state |
 | `user`, `readOnly` | Reviewer identity for events; view-only mode |
 | `features` | Turns controls on or off (`EditorFeatures`) |

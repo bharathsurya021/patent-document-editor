@@ -10,7 +10,7 @@ const DAY = 24 * HOUR;
 const SPACING = 10 * MINUTE;
 
 /** `20261230T201530123Z-auto`: sorts by time and is a valid file name. A conflict adds its tab. */
-const VERSION_ID = /^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)(\d{3})Z-(auto|restored|conflict)(?:-[0-9a-f-]{36})?$/;
+const VERSION_ID = /^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)(\d{3})Z-(auto|restored|conflict|named)(?:-[0-9a-f-]{36})?$/;
 
 export function versionId(at: Date, kind: VersionKind, tab?: string): string {
   return `${at.toISOString().replace(/[-:.]/g, '')}-${kind}${tab ? `-${tab}` : ''}`;

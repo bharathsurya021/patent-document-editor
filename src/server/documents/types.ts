@@ -15,13 +15,15 @@ export interface StoredDocument extends DocumentSummary {
   snapshot: EditorSnapshot;
 }
 
-/** `auto`: before a stretch of editing. `restored`: replaced by a restore. `conflict`: lost to another tab. */
-export type VersionKind = 'auto' | 'restored' | 'conflict';
+/** `auto`: before a stretch of editing. `restored`: replaced by a restore. `conflict`: lost to another tab. `named`: saved by the user. */
+export type VersionKind = 'auto' | 'restored' | 'conflict' | 'named';
 
 export interface VersionSummary {
   id: string;
   savedAt: string;
   kind: VersionKind;
+  /** Only for `named`. */
+  name?: string;
 }
 
 export type SaveResult = { status: 'saved'; revision: number } | { status: 'conflict' } | { status: 'missing' };

@@ -257,6 +257,10 @@ body {
 .app-history__list a[aria-current] {
   background: var(--app-accent-soft);
 }
+.app-history__list strong {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
 .app-history__list small {
   display: block;
   color: var(--app-muted);

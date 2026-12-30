@@ -8,6 +8,7 @@ import { ImageDialog } from './ImageDialog';
 import { LinkDialog } from './LinkDialog';
 import { MathDialog } from './MathDialog';
 import { NumberingDialog } from './NumberingDialog';
+import { SaveVersionDialog } from './SaveVersionDialog';
 import { ShortcutsDialog } from './ShortcutsDialog';
 import { SymbolDialog } from './SymbolDialog';
 import { TableDialog } from './TableDialog';
@@ -21,6 +22,7 @@ export type DialogRequest =
   | { type: 'symbol' }
   | { type: 'table' }
   | { type: 'documentFont' }
+  | { type: 'saveVersion' }
   | { type: 'shortcuts' };
 
 export interface DialogsProps {
@@ -34,6 +36,7 @@ export interface DialogsProps {
   viewItems: MenuItem[];
   /** Without it, images can only be added by URL. */
   onImageUpload?: (file: File) => Promise<ImageUploadResult>;
+  onSaveVersion: (name: string) => Promise<void>;
   /** For failures that leave no dialog open to show them in. */
   onError: (message: string) => void;
 }
@@ -46,6 +49,7 @@ export function Dialogs({
   fileItems,
   viewItems,
   onImageUpload,
+  onSaveVersion,
   onError,
 }: DialogsProps) {
   if (!request) return null;
@@ -73,6 +77,8 @@ export function Dialogs({
       return <TableDialog {...common} />;
     case 'documentFont':
       return <DocumentFontDialog {...common} />;
+    case 'saveVersion':
+      return <SaveVersionDialog onSave={onSaveVersion} onClose={onClose} />;
     case 'shortcuts':
       return <ShortcutsDialog {...common} features={features} fileItems={fileItems} viewItems={viewItems} />;
   }

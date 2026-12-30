@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { AiEditor, createHttpAiAdapter, type AiEditorHandle, type EditorSnapshot, type InsertAction } from '@/editor';
 import type { StoredDocument } from '@/server/documents/types';
-import { messageOf, renameDocument, saveDocument, uploadImage } from '../api';
+import { messageOf, renameDocument, saveDocument, saveVersion, uploadImage } from '../api';
 import { useFreshPage } from '../useFreshPage';
 
 const ai = createHttpAiAdapter({ endpoint: '/api/ai' });
@@ -89,6 +89,9 @@ export function DocumentEditor({ stored }: { stored: StoredDocument }) {
           initialSuggestions={stored.snapshot.suggestions}
           onSave={save}
           autosaveDelay={AUTOSAVE_DELAY_MS}
+          onSaveVersion={async (name, snapshot) => {
+            await saveVersion(stored.id, name, snapshot);
+          }}
           onImageUpload={uploadImage}
           ai={ai}
           allowDocumentContext

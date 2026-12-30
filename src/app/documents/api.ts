@@ -30,6 +30,8 @@ export async function saveDocument(id: string, body: { snapshot: EditorSnapshot;
 export const renameDocument = (id: string, title: string) => send(`/api/documents/${id}`, json('PATCH', { title }));
 export const setDeleted = (id: string, deleted: boolean) => send(`/api/documents/${id}`, json('PATCH', { deleted }));
 export const destroyDocument = (id: string) => send(`/api/documents/${id}`, { method: 'DELETE' });
+export const saveVersion = (id: string, name: string, snapshot: EditorSnapshot) =>
+  send(`/api/documents/${id}/versions`, json('POST', { name, snapshot }));
 export const restoreVersion = (id: string, version: string) =>
   send(`/api/documents/${id}/versions/${version}`, { method: 'POST' });
 

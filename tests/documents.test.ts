@@ -93,6 +93,17 @@ describe('DocumentStore', () => {
     expect(await store.readVersion(id, replaced.id)).toEqual(text('two'));
   });
 
+  it('keeps a named version apart from the current text, for good', async () => {
+    const { id } = await store.create('A', text('one'));
+    expect(await store.addVersion(id, 'Sent to client', text('draft'))).toBe(true);
+    const [version] = await store.versions(id);
+    expect(version).toMatchObject({ kind: 'named', name: 'Sent to client' });
+    expect(await store.read(id)).toMatchObject({ revision: 1, snapshot: text('one') });
+    expect(expired([version], new Date('2030-01-01'))).toEqual([]);
+    await store.restore(id, version.id);
+    expect((await store.read(id))?.snapshot).toEqual(text('draft'));
+  });
+
   it('deletes permanently only what was deleted before', async () => {
     const { id } = await store.create('A', text('one'));
     expect(await store.destroy(id)).toBe(false);

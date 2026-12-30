@@ -107,15 +107,32 @@ export class DocumentStore {
   /** Newest first. */
   async versions(id: string): Promise<VersionSummary[]> {
     if (!isId(id)) return [];
-    return (await names(this.versionFolder(id)))
+    const found = (await names(this.versionFolder(id)))
       .flatMap((name) => (name.endsWith('.json') ? (parseVersionId(name.slice(0, -5)) ?? []) : []))
       .sort((a, b) => b.id.localeCompare(a.id));
+    return Promise.all(
+      found.map(async (version) =>
+        version.kind === 'named' ? { ...version, name: await this.versionName(id, version.id) } : version,
+      ),
+    );
+  }
+
+  /** Keeps `snapshot` under a name, apart from the current text. Never removed automatically. */
+  addVersion(id: string, name: string, snapshot: EditorSnapshot): Promise<boolean> {
+    return this.exclusive(id, async () => {
+      if (!(await this.read(id))) return false;
+      await mkdir(this.versionFolder(id), { recursive: true });
+      await writeWhole(this.versionFile(id, versionId(this.now(), 'named')), JSON.stringify({ name, ...snapshot }));
+      return true;
+    });
   }
 
   async readVersion(id: string, version: string): Promise<EditorSnapshot | null> {
     if (!isId(id) || !parseVersionId(version)) return null;
     const data = await readOrNull(this.versionFile(id, version));
-    return data && (JSON.parse(data.toString('utf8')) as EditorSnapshot);
+    if (!data) return null;
+    const { doc, suggestions } = JSON.parse(data.toString('utf8')) as EditorSnapshot;
+    return { doc, suggestions };
   }
 
   /** Makes an earlier version current. What it replaces becomes a version itself. */
@@ -152,6 +169,16 @@ export class DocumentStore {
   private file = (id: string) => join(this.folder(id), 'document.json');
   private versionFolder = (id: string) => join(this.folder(id), 'versions');
   private versionFile = (id: string, version: string) => join(this.versionFolder(id), `${version}.json`);
+
+  /** Undefined for a damaged file, so that the other versions still show. */
+  private async versionName(id: string, version: string): Promise<string | undefined> {
+    try {
+      const data = await readOrNull(this.versionFile(id, version));
+      return data ? (JSON.parse(data.toString('utf8')) as { name?: string }).name : undefined;
+    } catch {
+      return undefined;
+    }
+  }
 
   private write(document: StoredDocument): Promise<void> {
     return writeWhole(this.file(document.id), JSON.stringify(document));

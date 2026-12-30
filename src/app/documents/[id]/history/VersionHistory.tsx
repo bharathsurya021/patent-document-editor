@@ -7,7 +7,7 @@ import { messageOf, restoreVersion } from '../../api';
 import { LocalTime } from '../../LocalTime';
 import { useFreshPage } from '../../useFreshPage';
 
-const NOTES: Record<VersionKind, string | null> = {
+const NOTES: Record<Exclude<VersionKind, 'named'>, string | null> = {
   auto: null,
   restored: 'Before an earlier version was restored',
   conflict: 'Not saved: changed in another tab',
@@ -72,18 +72,35 @@ export function VersionHistory({ id, title, updatedAt, versions, selected, doc }
             {versions.map((version) => (
               <li key={version.id}>
                 <a href={`${page}?version=${version.id}`} aria-current={selected === version.id ? 'page' : undefined}>
-                  <LocalTime value={version.savedAt} />
-                  {NOTES[version.kind] && <small>{NOTES[version.kind]}</small>}
+                  <VersionLabel version={version} />
                 </a>
               </li>
             ))}
           </ul>
-          <p>Earlier versions are kept about every ten minutes while you edit, and thinned out as they get older.</p>
+          <p>Earlier versions are kept about every ten minutes while you edit, and thinned out as they get older. To keep one for good, choose File, Save version in the document.</p>
         </aside>
         <main className="app-history__preview">
           <AiEditor title={title} initialContent={doc} readOnly />
         </main>
       </div>
     </div>
+  );
+}
+
+function VersionLabel({ version: { kind, name, savedAt } }: { version: VersionSummary }) {
+  const time = <LocalTime value={savedAt} />;
+  if (kind === 'named') {
+    return (
+      <>
+        <strong>{name ?? 'Named version'}</strong>
+        <small>{time}</small>
+      </>
+    );
+  }
+  return (
+    <>
+      {time}
+      {NOTES[kind] && <small>{NOTES[kind]}</small>}
+    </>
   );
 }

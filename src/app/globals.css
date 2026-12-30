@@ -288,3 +288,135 @@ body {
     border-bottom: 1px solid var(--app-border);
   }
 }
+
+/* Accounts */
+.app-account {
+  box-sizing: border-box;
+  width: min(400px, 100% - 32px);
+  margin: clamp(16px, 12vh, 120px) auto 16px;
+  padding: 32px;
+  border: 1px solid var(--app-border);
+  border-radius: 8px;
+  background: var(--app-surface);
+}
+.app-account h1 {
+  margin: 0 0 24px;
+  font-size: 24px;
+  font-weight: 400;
+}
+.app-account form,
+.app-field {
+  display: flex;
+  flex-direction: column;
+}
+.app-account form {
+  gap: 20px;
+}
+.app-account .app-notice {
+  margin: 0;
+}
+.app-account .app-button {
+  min-height: 40px;
+}
+.app-account .app-button[aria-disabled='true'] {
+  opacity: 0.75;
+  cursor: default;
+}
+.app-account__other {
+  margin: 24px 0 0;
+  color: var(--app-muted);
+}
+.app-field {
+  gap: 6px;
+}
+.app-field label {
+  font-weight: 500;
+}
+.app-field small {
+  color: var(--app-muted);
+  font-size: 13px;
+}
+.app-field input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  /* Darker than --app-border: the edge of a field needs a contrast of 3 to 1. */
+  border: 1px solid #747775;
+  border-radius: 4px;
+  background: var(--app-surface);
+  color: var(--app-text);
+  /* Below 16px, phones zoom in on focus. */
+  font: 16px/1.4 var(--app-font);
+}
+.app-field input:focus-visible {
+  outline: 2px solid var(--app-accent);
+  outline-offset: -1px;
+}
+.app-field input[aria-invalid='true'] {
+  border-color: var(--app-danger);
+}
+.app-field__password {
+  position: relative;
+}
+.app-field__password input {
+  padding-right: 72px;
+}
+.app-field__password button {
+  position: absolute;
+  inset: 4px 4px 4px auto;
+  min-width: 60px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--app-accent);
+  font: 500 14px/1.2 var(--app-font);
+  cursor: pointer;
+}
+.app-field__password button:hover {
+  background: var(--app-accent-soft);
+}
+.app-user {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px 12px;
+  min-width: 0;
+}
+.app-user__who {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  max-width: 240px;
+  line-height: 1.3;
+}
+.app-user__who > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.app-user__who strong {
+  font-weight: 500;
+}
+.app-user__who small {
+  color: var(--app-muted);
+  font-size: 12px;
+}
+.app-user [role='alert'] {
+  flex-basis: 100%;
+  color: var(--app-danger);
+  text-align: right;
+}
+@media (max-width: 480px) {
+  .app-account {
+    width: 100%;
+    margin: 0;
+    padding: 24px 16px;
+    border: 0;
+    background: none;
+  }
+}
+.app-list > .app-user {
+  margin-bottom: 24px;
+}

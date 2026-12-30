@@ -16,9 +16,10 @@ export const DEFAULT_AI_LIMITS: AiLimits = {
   maxHistoryTurns: 50,
 };
 
+/** Refuses a request. The browser receives the status, code and message as they are. */
 export class RequestError extends Error {
   constructor(
-    readonly status: 400 | 401 | 403 | 413,
+    readonly status: 400 | 401 | 403 | 413 | 429,
     readonly code: AiErrorCode,
     message: string,
   ) {

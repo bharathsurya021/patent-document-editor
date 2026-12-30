@@ -9,26 +9,45 @@ documents, users, access control and saving.
 
 ## Run the application
 
-Requires Node.js 20.9 or later.
+Requires Node.js 20.9 or later and PostgreSQL.
+
+1. Create an empty database, for example `patent_editor` in pgAdmin.
+2. Copy `.env.example` to `.env`. Fill in `DATABASE_URL` and `BETTER_AUTH_SECRET`.
+3. Start it:
 
 ```bash
 npm install
 npm run dev        # http://localhost:3000
 ```
 
-The included application is for one person on one computer. It lists your documents, saves while
-you type, keeps earlier versions and lets you restore deleted documents.
+Starting it also creates or updates the tables. Open the address and create an account.
 
-- **Where documents are:** in the `data/` folder of this project, or in `DOCUMENTS_DIR`. To back
-  them up, copy that folder. Git ignores `data/`.
+The application lists your documents, saves while you type, keeps earlier versions and lets you
+restore deleted documents. Each person sees only their own; sharing is not included yet.
+
+- **Where things are:** accounts, documents and versions are in Postgres. Pictures are in S3, or in
+  `DOCUMENTS_DIR` while `S3_BUCKET` is empty. A backup needs both.
+- **Development and production in one bucket:** `S3_PREFIX` starts every path, as in
+  `dev/images/…` and `prod/images/…`. Give each its own database too.
+- **Documents from the earlier file storage:** create an account, then run
+  `npm run documents:import -- you@example.com`. The files are copied, not changed.
 - **Versions:** the text is kept about every ten minutes while you edit, before most of it is
   replaced, and before a restore. All versions stay for a day, then one an hour for a week, then
   one a day. **File → Save version…** keeps the current text under a name; those are never removed
-  automatically. The version page previews accepted text; restoring also brings back that version's suggestions.
+  automatically. The version page previews accepted text; restoring also brings back that version's
+  suggestions.
 - **Two tabs:** if a document was changed in another tab, the save is refused and your text is kept
   in Version history.
-- **Not for deployment:** there is no sign-in. The server listens on this computer only and refuses
-  requests from other hosts and websites. Behind a reverse proxy that protection does not hold.
+
+### Before hosting it for others
+
+`npm run dev` and `npm start` accept connections from this computer only. These are missing for a
+public server: confirming e-mail addresses and resetting passwords, which both need an e-mail
+service. Without them, anyone can register with any address and use the AI up to `AI_DAILY_LIMIT`.
+
+Behind a proxy, also set `APP_URL` to the public https address, let the proxy pass on the original
+`Host`, and name the client address header it sets in `src/server/auth/auth.ts`. Until then all
+visitors share one limit for sign-in attempts.
 
 | Command | Purpose |
 |---|---|
@@ -39,7 +58,7 @@ you type, keeps earlier versions and lets you restore deleted documents.
 ## Configure AI
 
 Without configuration the assistant says so, and the rest of the editor works. Copy `.env.example`
-to `.env.local`, set one provider, and restart the server.
+to `.env`, set one provider, and restart the server.
 
 | Provider | Variables |
 |---|---|
@@ -173,9 +192,9 @@ All runtime dependencies permit commercial use.
 | Package | Licence |
 |---|---|
 | Tiptap core, React, StarterKit, table, text-align, superscript, subscript, mathematics (`@tiptap/*`) | MIT |
-| Next.js, React, KaTeX, docx, pdfmake | MIT |
+| Next.js, React, KaTeX, docx, pdfmake, Better Auth, pg | MIT |
 | JSZip | MIT (dual-licensed with GPL-3.0; used under MIT) |
-| MathJax (`mathjax-full`), `@anthropic-ai/sdk`, `openai` | Apache-2.0 |
+| MathJax (`mathjax-full`), `@anthropic-ai/sdk`, `openai`, `@aws-sdk/client-s3` | Apache-2.0 |
 | lucide-react | ISC |
 
 The mathematics extension is Tiptap's open-source MIT package, not a Pro extension.

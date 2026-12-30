@@ -1,6 +1,6 @@
-/** When to keep an earlier version, and which old ones to let go. No file access here. */
+/** When to keep an earlier version, and which old ones to let go. No database access here. */
 import type { EditorSnapshot, JSONContent } from '@/editor';
-import type { VersionKind, VersionSummary } from './types';
+import type { VersionSummary } from './types';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -8,20 +8,6 @@ const DAY = 24 * HOUR;
 
 /** Editing within this time of the last version belongs to it. */
 const SPACING = 10 * MINUTE;
-
-/** `20261230T201530123Z-auto`: sorts by time and is a valid file name. A conflict adds its tab. */
-const VERSION_ID = /^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)(\d{3})Z-(auto|restored|conflict|named)(?:-[0-9a-f-]{36})?$/;
-
-export function versionId(at: Date, kind: VersionKind, tab?: string): string {
-  return `${at.toISOString().replace(/[-:.]/g, '')}-${kind}${tab ? `-${tab}` : ''}`;
-}
-
-export function parseVersionId(id: string): VersionSummary | null {
-  const match = VERSION_ID.exec(id);
-  if (!match) return null;
-  const [, year, month, day, hour, minute, second, ms, kind] = match;
-  return { id, savedAt: `${year}-${month}-${day}T${hour}:${minute}:${second}.${ms}Z`, kind: kind as VersionKind };
-}
 
 export function shouldKeep(before: EditorSnapshot, after: EditorSnapshot, lastKeptAt: string, now: Date): boolean {
   if (isBlank(before.doc)) return false;
@@ -45,7 +31,7 @@ export function expired(versions: readonly VersionSummary[], now: Date): Version
   const seen = new Set<string>();
   return versions
     .filter(({ kind }) => kind === 'auto')
-    .sort((a, b) => b.id.localeCompare(a.id))
+    .sort((a, b) => b.savedAt.localeCompare(a.savedAt))
     .filter(({ savedAt }) => {
       const at = Date.parse(savedAt);
       const age = now.getTime() - at;

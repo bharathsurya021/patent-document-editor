@@ -1,12 +1,12 @@
-import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { EditorSnapshot } from '@/editor';
+import type { Database } from '@/server/db';
+import { titleFrom } from '@/server/documents/http';
 import { imageType } from '@/server/documents/imageType';
 import { DocumentStore } from '@/server/documents/store';
-import { expired, parseVersionId, versionId } from '@/server/documents/versions';
-import { isLocalRequest } from '@/server/local';
+import type { VersionKind, VersionSummary } from '@/server/documents/types';
+import { expired } from '@/server/documents/versions';
+import { memoryDatabase } from './stubs/database';
 
 const MINUTE = 60_000;
 const TAB = '11111111-1111-4111-8111-111111111111';
@@ -16,23 +16,38 @@ const text = (...lines: string[]): EditorSnapshot => ({
 });
 
 describe('DocumentStore', () => {
-  let root: string;
+  let db: Database;
   let time: number;
   let store: DocumentStore;
+  const storeOf = (ownerId: string) => new DocumentStore(db, ownerId, () => new Date(time));
+
+  // Starting it takes a second or more, so the tests share one.
+  beforeAll(async () => {
+    db = await memoryDatabase();
+  }, 60_000);
   beforeEach(async () => {
-    root = await mkdtemp(join(tmpdir(), 'documents-'));
+    await db.query('delete from "user"');
+    for (const id of ['ann', 'bob']) {
+      await db.query('insert into "user" (id, name, email, "emailVerified") values ($1, $1, $2, true)', [id, `${id}@example.com`]);
+    }
     time = Date.parse('2026-01-01T10:00:00Z');
-    store = new DocumentStore(root, () => new Date(time));
+    store = storeOf('ann');
   });
-  afterEach(() => rm(root, { recursive: true }));
 
   it('stores, renames and lists documents, newest first', async () => {
     const first = await store.create('First', text('one'));
     time += MINUTE;
     const second = await store.create('Second', text('two'));
     await store.update(first.id, { title: 'Renamed' });
-    expect((await store.list()).documents.map(({ title }) => title)).toEqual(['Second', 'Renamed']);
-    expect((await new DocumentStore(root).read(second.id))?.snapshot).toEqual(text('two'));
+    expect((await store.list()).map(({ title }) => title)).toEqual(['Second', 'Renamed']);
+    expect((await store.list())[0]).toEqual({
+      id: second.id,
+      title: 'Second',
+      createdAt: '2026-01-01T10:01:00.000Z',
+      updatedAt: '2026-01-01T10:01:00.000Z',
+      deletedAt: null,
+    });
+    expect(await store.read(second.id)).toEqual(second);
   });
 
   it('keeps an earlier version after ten minutes, not on every save', async () => {
@@ -113,63 +128,74 @@ describe('DocumentStore', () => {
     expect(await store.read(id)).toBeNull();
   });
 
-  it('counts a damaged file and still lists the others', async () => {
-    const damaged = await store.create('Damaged', text('one'));
-    await store.create('Fine', text('two'));
-    await writeFile(join(root, 'documents', damaged.id, 'document.json'), '{"id":');
-    const { documents, unreadable } = await store.list();
-    expect([documents.map(({ title }) => title), unreadable]).toEqual([['Fine'], 1]);
-  });
-
-  it('does not follow names that lead out of its folder', async () => {
-    await writeFile(join(root, 'secret.json'), '{}');
+  it('brings a deleted document back', async () => {
     const { id } = await store.create('A', text('one'));
-    expect(await store.read('../..')).toBeNull();
-    expect(await store.readVersion(id, '../../../secret')).toBeNull();
-    expect(await store.readImage('../secret.json')).toBeNull();
+    await store.update(id, { deleted: true });
+    await store.update(id, { title: 'B' });
+    expect(await store.read(id)).toMatchObject({ title: 'B', deletedAt: '2026-01-01T10:00:00.000Z' });
+    await store.update(id, { deleted: false });
+    expect(await store.read(id)).toMatchObject({ title: 'B', deletedAt: null });
   });
 
-  it('stores the same picture once and leaves no temporary files', async () => {
-    const bytes = new Uint8Array([1, 2, 3]);
-    const name = await store.addImage(bytes, 'png');
-    expect(await store.addImage(bytes, 'png')).toBe(name);
-    expect(await readdir(join(root, 'images'))).toEqual([name]);
-    expect(new Uint8Array((await store.readImage(name))!)).toEqual(bytes);
+  it('answers unknown and malformed ids', async () => {
+    const { id } = await store.create('A', text('one'));
+    for (const unknown of ['../..', TAB]) {
+      expect(await store.read(unknown)).toBeNull();
+      expect(await store.save(unknown, text('x'), 1, TAB)).toEqual({ status: 'missing' });
+      expect(await store.update(unknown, { title: 'x' })).toBe(false);
+      expect(await store.destroy(unknown)).toBe(false);
+      expect(await store.versions(unknown)).toEqual([]);
+      expect(await store.addVersion(unknown, 'x', text('x'))).toBe(false);
+      expect(await store.readVersion(id, unknown)).toBeNull();
+      expect(await store.restore(id, unknown)).toBe(false);
+    }
+  });
+
+  it('stores text with the character U+0000', async () => {
+    const { id } = await store.create(titleFrom('A\0B'), text('one\0'));
+    expect(await store.read(id)).toMatchObject({ title: 'AB', snapshot: text('one\0') });
+    expect(await store.save(id, text('two\0'), 1, TAB)).toEqual({ status: 'saved', revision: 2 });
+    expect((await store.read(id))?.snapshot).toEqual(text('two\0'));
+  });
+
+  it('hides a document and its versions from other users', async () => {
+    const { id } = await store.create('A', text('one'));
+    await store.addVersion(id, 'Draft', text('draft'));
+    // Deleted, so that only the owner check stops `destroy`.
+    await store.update(id, { deleted: true });
+    const [before, versions] = [await store.read(id), await store.versions(id)];
+
+    const other = storeOf('bob');
+    const own = await other.create('Own', text('own'));
+    expect((await other.list()).map((document) => document.id)).toEqual([own.id]);
+    expect(await other.read(id)).toBeNull();
+    expect(await other.save(id, text('x'), 1, TAB)).toEqual({ status: 'missing' });
+    expect(await other.save(id, text('x'), 7, TAB)).toEqual({ status: 'missing' });
+    expect(await other.update(id, { title: 'x' })).toBe(false);
+    expect(await other.update(id, { deleted: false })).toBe(false);
+    expect(await other.destroy(id)).toBe(false);
+    expect(await other.versions(id)).toEqual([]);
+    expect(await other.addVersion(id, 'x', text('x'))).toBe(false);
+    for (const document of [id, own.id]) {
+      expect(await other.readVersion(document, versions[0].id)).toBeNull();
+      expect(await other.restore(document, versions[0].id)).toBe(false);
+    }
+
+    expect(await store.read(id)).toEqual(before);
+    expect(await store.versions(id)).toEqual(versions);
+    expect(await other.read(own.id)).toEqual(own);
   });
 });
 
 describe('versions', () => {
-  it('reads back its own names', () => {
-    const at = new Date('2026-12-30T20:15:30.123Z');
-    expect(parseVersionId(versionId(at, 'conflict', TAB))).toMatchObject({ savedAt: at.toISOString(), kind: 'conflict' });
-    expect(parseVersionId('../document')).toBeNull();
-  });
-
   it('thins out automatic versions with age and keeps the others', () => {
     const now = new Date('2026-06-30T12:00:00Z');
-    const at = (iso: string, kind: 'auto' | 'restored' = 'auto') => parseVersionId(versionId(new Date(iso), kind))!;
+    const at = (iso: string, kind: VersionKind = 'auto'): VersionSummary => ({ id: iso, savedAt: new Date(iso).toISOString(), kind });
     const recent = [at('2026-06-30T11:00:00Z'), at('2026-06-30T11:20:00Z')];
     const week = [at('2026-06-27T09:10:00Z'), at('2026-06-27T09:40:00Z'), at('2026-06-27T10:10:00Z')];
     const old = [at('2026-05-01T08:00:00Z'), at('2026-05-01T18:00:00Z'), at('2026-05-01T09:00:00Z', 'restored')];
     const gone = expired([...recent, ...week, ...old], now).map(({ savedAt }) => savedAt);
     expect(gone.sort()).toEqual(['2026-05-01T08:00:00.000Z', '2026-06-27T09:10:00.000Z']);
-  });
-});
-
-describe('isLocalRequest', () => {
-  const ask = (method: string, headers: Record<string, string>) =>
-    isLocalRequest({ method, headers: new Headers(headers) } as Request);
-
-  it.each(['localhost:3000', '127.0.0.1:3000', '[::1]:3000'])('accepts %s', (host) => {
-    expect(ask('GET', { host })).toBe(true);
-    expect(ask('POST', { host, origin: `http://${host}` })).toBe(true);
-  });
-  it('refuses other hosts, foreign origins and writes without an origin', () => {
-    expect(ask('GET', { host: '192.168.1.5:3000' })).toBe(false);
-    expect(ask('GET', { host: 'localhost.example.com' })).toBe(false);
-    expect(ask('POST', { host: 'localhost:3000', origin: 'https://example.com' })).toBe(false);
-    expect(ask('POST', { host: 'localhost:3000', origin: 'http://localhost:4000' })).toBe(false);
-    expect(ask('POST', { host: 'localhost:3000' })).toBe(false);
   });
 });
 

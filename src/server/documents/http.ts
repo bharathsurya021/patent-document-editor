@@ -1,5 +1,6 @@
 import 'server-only';
 import type { EditorSnapshot } from '@/editor';
+import { currentUser } from '@/server/auth/session';
 
 const MAX_BYTES = 50 * 1024 * 1024;
 const MAX_TITLE = 200;
@@ -23,12 +24,14 @@ export async function respond(task: () => Promise<Response | object>): Promise<R
   } catch (error) {
     if (error instanceof RequestError) return Response.json({ error: error.message }, { status: error.status });
     console.error('[documents]', error);
-    const isFull = (error as NodeJS.ErrnoException)?.code === 'ENOSPC';
-    return Response.json(
-      { error: isFull ? 'The disk is full.' : 'The document files could not be read or written.' },
-      { status: 500 },
-    );
+    return Response.json({ error: 'Something went wrong on the server. Try again.' }, { status: 500 });
   }
+}
+
+export async function signedInUserId(request: Request): Promise<string> {
+  const user = await currentUser(request.headers);
+  if (!user) throw new RequestError(401, 'You are signed out. Sign in again in another tab, then try again.');
+  return user.id;
 }
 
 export async function readBytes(request: Request): Promise<Uint8Array<ArrayBuffer>> {
@@ -51,7 +54,8 @@ export async function readJson(request: Request): Promise<Record<string, unknown
 }
 
 export function titleFrom(value: unknown, missing = 'A document needs a name.'): string {
-  const title = typeof value === 'string' ? value.trim().slice(0, MAX_TITLE) : '';
+  // Postgres cannot store U+0000 in text. In a snapshot it is escaped, which is fine.
+  const title = typeof value === 'string' ? value.replaceAll('\0', '').trim().slice(0, MAX_TITLE) : '';
   if (!title) throw new RequestError(400, missing);
   return title;
 }

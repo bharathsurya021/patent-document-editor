@@ -1,8 +1,8 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { isLocalRequest } from './server/local';
+import { appUrl, isOwnRequest } from './server/requestOrigin';
 
-/** Guards every page and route, see `isLocalRequest`. */
+/** Guards every page and route, see `isOwnRequest`. Who is signed in is checked by each page and route. */
 export function proxy(request: NextRequest) {
-  if (isLocalRequest(request)) return NextResponse.next();
-  return NextResponse.json({ error: 'This application only answers to the computer it runs on.' }, { status: 403 });
+  if (isOwnRequest(request, appUrl())) return NextResponse.next();
+  return NextResponse.json({ error: `Open the application at ${appUrl()}. Other addresses are refused.` }, { status: 403 });
 }

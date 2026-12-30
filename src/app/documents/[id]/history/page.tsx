@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
+import { requireUser } from '@/server/auth/session';
 import { documentStore } from '@/server/documents/store';
 import { VersionHistory } from './VersionHistory';
 
@@ -7,7 +8,7 @@ export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Version history' };
 
 export default async function Page({ params, searchParams }: PageProps<'/documents/[id]/history'>) {
-  const store = documentStore();
+  const store = documentStore((await requireUser()).id);
   const [{ id }, { version }] = [await params, await searchParams];
   const stored = await store.read(id);
   if (!stored || stored.deletedAt) notFound();

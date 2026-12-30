@@ -1,11 +1,12 @@
 import { IMAGE_TYPES } from '@/server/documents/imageType';
-import { respond, RequestError } from '@/server/documents/http';
-import { documentStore } from '@/server/documents/store';
+import { RequestError, respond, signedInUserId } from '@/server/documents/http';
+import { readPicture } from '@/server/pictures/pictures';
 
-export function GET(_request: Request, { params }: RouteContext<'/api/images/[name]'>) {
+export function GET(request: Request, { params }: RouteContext<'/api/images/[name]'>) {
   return respond(async () => {
+    const userId = await signedInUserId(request);
     const { name } = await params;
-    const bytes = await documentStore().readImage(name);
+    const bytes = await readPicture(userId, name);
     if (!bytes) throw new RequestError(404, 'This picture no longer exists.');
     return new Response(new Uint8Array(bytes), {
       headers: {

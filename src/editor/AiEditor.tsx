@@ -1,6 +1,7 @@
 'use client';
 
 import type { Editor } from '@tiptap/core';
+import { closeHistory } from '@tiptap/pm/history';
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
 import { X } from 'lucide-react';
 import {
@@ -28,6 +29,7 @@ import { exportDocument } from './export';
 import { createExtensions } from './extensions';
 import { insertAfterSelection } from './extensions/insertion';
 import { DEFAULT_FEATURES } from './features';
+import { importDocx, ImportError } from './import';
 import { useAssistant } from './hooks/useAssistant';
 import { useSaving } from './hooks/useSaving';
 import { getSuggestions, type EngineEvent } from './suggestions/extension';
@@ -135,6 +137,8 @@ export function AiEditor(props: AiEditorProps) {
   const [panelOpen, setPanelOpen] = useState(true);
   const [exporting, setExporting] = useState<ExportFormat | null>(null);
   const [confirmExport, setConfirmExport] = useState<ExportFormat | null>(null);
+  const [importFile, setImportFile] = useState<File | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
   const chatInput = useRef<HTMLTextAreaElement>(null);
   const changeTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const editorRef = useRef<Editor | null>(null);
@@ -317,6 +321,37 @@ export function AiEditor(props: AiEditorProps) {
     [pending, runExport],
   );
 
+  const runImport = useCallback(
+    async (file: File) => {
+      setImportFile(null);
+      setNotice({ tone: 'info', title: `Importing ${file.name}…` });
+      try {
+        const { doc, warnings } = await importDocx(file, { onImageUpload });
+        const target = editorRef.current;
+        if (!target || target.isDestroyed) return;
+        // One undoable step, separate from whatever was typed just before.
+        target.view.dispatch(closeHistory(target.state.tr));
+        target.commands.setContent(doc, { errorOnInvalidContent: true });
+        target.commands.focus('start');
+        setNotice(
+          warnings.length
+            ? { tone: 'info', title: `Imported ${file.name} with notes:`, details: warnings }
+            : { tone: 'info', title: `Imported ${file.name}` },
+        );
+      } catch (cause) {
+        if (!(cause instanceof ImportError)) console.error('[AiEditor] Import failed', cause);
+        setNotice({
+          tone: 'error',
+          title:
+            cause instanceof ImportError
+              ? cause.message
+              : 'This Word file could not be imported. Your document is unchanged.',
+        });
+      }
+    },
+    [onImageUpload],
+  );
+
   useImperativeHandle(
     ref,
     () => ({
@@ -359,6 +394,9 @@ export function AiEditor(props: AiEditorProps) {
   /* eslint-disable react-hooks/refs -- menu items only touch refs when chosen */
   const fileItems: MenuItem[] = [
     ...(onSave ? [{ id: 'save', label: 'Save', shortcut: 'Mod+S', onSelect: () => void save() }] : []),
+    ...(features.importDocx
+      ? [{ id: 'import', label: 'Import Word document…', onSelect: () => fileInput.current?.click() }]
+      : []),
     ...formats.map((format) => ({
       id: format,
       label: format === 'docx' ? 'Download as Word (.docx)' : 'Download as PDF (.pdf)',
@@ -426,7 +464,6 @@ export function AiEditor(props: AiEditorProps) {
           editor={editor}
           features={features}
           disabled={readOnly}
-          insertActions={insertActions}
           onOpenDialog={setDialog}
         />
       )}
@@ -509,6 +546,39 @@ export function AiEditor(props: AiEditorProps) {
           onImageUpload={onImageUpload}
           onError={(message) => setNotice({ tone: 'error', title: message })}
         />
+      )}
+      <input
+        ref={fileInput}
+        type="file"
+        hidden
+        accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          // Lets the same file be chosen again.
+          event.target.value = '';
+          if (!file || !editor) return;
+          if (editor.isEmpty) void runImport(file);
+          else setImportFile(file);
+        }}
+      />
+      {importFile && (
+        <Dialog
+          title="Replace this document?"
+          onClose={() => setImportFile(null)}
+          footer={
+            <>
+              <Button onClick={() => setImportFile(null)}>Cancel</Button>
+              <Button variant="primary" data-autofocus onClick={() => void runImport(importFile)}>
+                Replace
+              </Button>
+            </>
+          }
+        >
+          <p>
+            The content of “{importFile.name}” will replace everything in this document
+            {pending > 0 ? ', including pending suggestions' : ''}. You can undo this.
+          </p>
+        </Dialog>
       )}
       {confirmExport && (
         <Dialog

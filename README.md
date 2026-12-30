@@ -2,7 +2,7 @@
 
 An embeddable rich-text editor for web applications, built on Tiptap's open-source core. It adds
 real custom list numbering (`[0001]`, `[0002]`), an AI assistant whose edits arrive as suggestions
-to accept or reject, and Word and PDF export that runs in the browser.
+to accept or reject, Word import, and Word and PDF export. Import and export run in the browser.
 
 It needs no Tiptap account, paid extension or hosted editor service. The host application owns
 documents, users, access control and saving.
@@ -124,6 +124,7 @@ To use a different AI backend, implement `AiAdapter` in the browser, or pass a c
 | Editor component | [`src/editor/AiEditor.tsx`](src/editor/AiEditor.tsx) |
 | Numbering engine | [`src/editor/numbering/numbering.ts`](src/editor/numbering/numbering.ts) |
 | Suggestions and review | [`src/editor/suggestions/`](src/editor/suggestions) |
+| Word import | [`src/editor/import/`](src/editor/import) |
 | Word and PDF export | [`src/editor/export/`](src/editor/export) |
 | AI server handlers | [`src/server/ai/`](src/server/ai) |
 | Document JSON | [`docs/document-model.md`](docs/document-model.md) |
@@ -146,7 +147,9 @@ still open.
 - "Continue previous list" follows the last list with the same format at the same nesting depth.
 - Pasted HTML images are dropped unless they are inside a `<figure>`. Pasted or dropped image files
   go through `onImageUpload`.
-- Real-time collaboration and Word import are not included.
+- Real-time collaboration is not included.
+- Word import replaces the open document. Superscripts and subscripts become normal text. See
+  [`docs/import-limitations.md`](docs/import-limitations.md).
 - Export: see [`docs/export-limitations.md`](docs/export-limitations.md).
 
 ## Dependencies and licences

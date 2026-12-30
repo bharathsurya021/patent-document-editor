@@ -16,6 +16,7 @@ export const DEFAULT_FEATURES: EditorFeatures = {
   horizontalRules: true,
   ai: true,
   bulkReview: true,
+  importDocx: true,
   exportDocx: true,
   exportPdf: true,
 };

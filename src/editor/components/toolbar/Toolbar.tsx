@@ -11,19 +11,18 @@ import {
   Link,
   List,
   ListOrdered,
-  Plus,
   Redo2,
   Strikethrough,
   Underline,
   Undo2,
 } from 'lucide-react';
 import { useState, type MouseEvent, type ReactNode } from 'react';
-import type { EditorFeatures, InsertAction } from '../../types';
+import type { EditorFeatures } from '../../types';
 import { AltTextDialog } from '../dialogs/AltTextDialog';
 import type { DialogRequest } from '../dialogs/Dialogs';
 import { Menu } from '../ui/Menu';
 import { FigureControls, TableControls, type RunCommand } from './ContextControls';
-import { align, ALIGNMENTS, BLOCK_STYLE_LABELS, blockStyleItems, insertItems, numberingItems } from './menus';
+import { align, ALIGNMENTS, BLOCK_STYLE_LABELS, blockStyleItems, numberingItems } from './menus';
 import { ToolButton } from './ToolButton';
 import { readToolbarState } from './toolbarState';
 import { useLinkShortcut } from './useLinkShortcut';
@@ -34,11 +33,10 @@ export interface ToolbarProps {
   editor: Editor;
   features: EditorFeatures;
   disabled: boolean;
-  insertActions: InsertAction[];
   onOpenDialog: (request: DialogRequest) => void;
 }
 
-export function Toolbar({ editor, features, disabled, insertActions, onOpenDialog }: ToolbarProps) {
+export function Toolbar({ editor, features, disabled, onOpenDialog }: ToolbarProps) {
   const state = useEditorState({ editor, selector: ({ editor: current }) => readToolbarState(current) });
   const roving = useRovingFocus();
   const context = useSettledContext(editor, state.context, roving.ref);
@@ -56,7 +54,6 @@ export function Toolbar({ editor, features, disabled, insertActions, onOpenDialo
 
   const menuContext = { editor, features, state, onOpenDialog };
   const styleItems = blockStyleItems(menuContext);
-  const insertMenu = insertItems(menuContext, insertActions);
 
   return (
     <>
@@ -86,20 +83,15 @@ export function Toolbar({ editor, features, disabled, insertActions, onOpenDialo
             />
           </Group>
 
-          {(styleItems.length > 0 || insertMenu.length > 0) && (
+          {styleItems.length > 0 && (
             <Group name="Blocks">
-              {styleItems.length > 0 && (
-                <Menu
-                  className="aie-toolbar__style"
-                  label={`Text style: ${BLOCK_STYLE_LABELS[state.blockStyle]}`}
-                  trigger={<span>{BLOCK_STYLE_LABELS[state.blockStyle]}</span>}
-                  items={styleItems}
-                  disabled={disabled}
-                />
-              )}
-              {insertMenu.length > 0 && (
-                <Menu label="Insert" icon={<Plus />} items={insertMenu} disabled={disabled} />
-              )}
+              <Menu
+                className="aie-toolbar__style"
+                label={`Text style: ${BLOCK_STYLE_LABELS[state.blockStyle]}`}
+                trigger={<span>{BLOCK_STYLE_LABELS[state.blockStyle]}</span>}
+                items={styleItems}
+                disabled={disabled}
+              />
             </Group>
           )}
 

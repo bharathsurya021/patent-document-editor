@@ -198,6 +198,8 @@ export interface EditorFeatures {
   ai: boolean;
   /** Show accept-all / reject-all. */
   bulkReview: boolean;
+  /** Offer File > Import Word document. */
+  importDocx: boolean;
   exportDocx: boolean;
   exportPdf: boolean;
 }

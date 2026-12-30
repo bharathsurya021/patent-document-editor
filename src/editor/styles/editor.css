@@ -1160,7 +1160,7 @@
   text-align: center;
 }
 
-.aie .ProseMirror figcaption.is-empty::before {
+.aie .ProseMirror .has-empty-caption figcaption::before {
   content: 'Add a caption';
   float: left;
   width: 100%;
@@ -1169,7 +1169,7 @@
   pointer-events: none;
 }
 
-.aie .ProseMirror[contenteditable='false'] figcaption.is-empty {
+.aie .ProseMirror[contenteditable='false'] .has-empty-caption figcaption {
   display: none;
 }
 
